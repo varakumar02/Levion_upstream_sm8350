@@ -233,6 +233,10 @@ void dsi_rect_intersect(const struct dsi_rect *r1,
 	}
 }
 
+static unsigned int backlight_min;
+module_param(backlight_min, uint, 0644);
+MODULE_PARM_DESC(backlight_min, "Lowest backlight level while the screen is on");
+
 u32 dsi_display_scale_backlight(struct dsi_panel *panel, u32 bl_lvl)
 {
 	const struct drm_msm_dimming_bl_lut *lut;
@@ -256,6 +260,9 @@ u32 dsi_display_scale_backlight(struct dsi_panel *panel, u32 bl_lvl)
 
 	if (bl_temp > panel->bl_config.bl_max_level)
 		bl_temp = panel->bl_config.bl_max_level;
+
+	if (bl_temp && bl_temp < READ_ONCE(backlight_min))
+		bl_temp = min(READ_ONCE(backlight_min), panel->bl_config.bl_max_level);
 
 	if (bl_temp && (bl_temp < panel->bl_config.bl_min_level))
 		bl_temp = panel->bl_config.bl_min_level;
