@@ -5,6 +5,7 @@
  */
 
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
+#include <linux/moduleparam.h>
 #include "msm_drv.h"
 #include "sde_dbg.h"
 #include <linux/vmalloc.h>
@@ -123,11 +124,27 @@ static void sde_dimming_bl_notify(struct sde_connector *conn, struct dsi_backlig
 	msm_mode_object_event_notify(&conn->base.base, conn->base.dev, &event, (u8 *)&bl_info);
 }
 
+static unsigned int backlight_scale = MAX_BL_SCALE_LEVEL;
+
+static int sde_set_backlight_scale(const char *value, const struct kernel_param *param)
+{
+	return param_set_uint_minmax(value, param, 1, 2047);
+}
+
+static const struct kernel_param_ops backlight_scale_ops = {
+	.set = sde_set_backlight_scale,
+	.get = param_get_uint,
+};
+module_param_cb(backlight_scale, &backlight_scale_ops, &backlight_scale, 0644);
+MODULE_PARM_DESC(backlight_scale, "DSI backlight scale divisor (1-2047; 1024 is unity)");
+
 static int sde_backlight_device_update_status(struct backlight_device *bd)
 {
-	int brightness;
-	struct dsi_display *display;
 	struct sde_connector *c_conn = bl_get_data(bd);
+	struct dsi_display *display;
+	const struct dsi_backlight_config *bl_config;
+	u32 brightness, brightness_cap, tuned_brightness;
+	u32 scale;
 	int bl_lvl;
 	struct drm_event event;
 	int rc = 0;
@@ -147,15 +164,22 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		brightness = 0;
 
 	display = (struct dsi_display *) c_conn->display;
-	if (brightness > display->panel->bl_config.brightness_max_level)
-		brightness = display->panel->bl_config.brightness_max_level;
-	if (brightness > c_conn->thermal_max_brightness)
-		brightness = c_conn->thermal_max_brightness;
-
+	bl_config = &display->panel->bl_config;
+	brightness_cap = min_t(unsigned long, bl_config->brightness_max_level,
+			       READ_ONCE(c_conn->thermal_max_brightness));
+	brightness = min(brightness, brightness_cap);
 	display->panel->bl_config.brightness = brightness;
-	/* map UI brightness into driver backlight level with rounding */
-	bl_lvl = mult_frac(brightness, display->panel->bl_config.bl_max_level,
-			display->panel->bl_config.brightness_max_level);
+
+	/* Tune the requested level once, under both panel and thermal limits. */
+	scale = READ_ONCE(backlight_scale);
+	tuned_brightness = brightness;
+	if (brightness && scale != MAX_BL_SCALE_LEVEL)
+		tuned_brightness = clamp_t(u64,
+			div_u64((u64)brightness * MAX_BL_SCALE_LEVEL, scale),
+			1, brightness_cap);
+
+	bl_lvl = mult_frac(tuned_brightness, bl_config->bl_max_level,
+			  bl_config->brightness_max_level);
 
 	if (!bl_lvl && brightness)
 		bl_lvl = 1;
