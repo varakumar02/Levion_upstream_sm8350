@@ -3063,11 +3063,6 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 		panel->bl_config.fod_session = panel->bl_config.amb670_curve ||
 			!strcmp(vendor, "AMB655X");
 	}
-	if (panel->bl_config.amb670_curve) {
-		panel->bl_config.bl_max_level = AMB670_BRIGHTNESS_MAX;
-		panel->bl_config.brightness_max_level = AMB670_BRIGHTNESS_MAX;
-	}
-
 	state = utils->get_property(utils->data, "qcom,bl-dsc-cmd-state", NULL);
 	if (!state || !strcmp(state, "dsi_hs_mode"))
 		panel->bl_config.lp_mode = false;
