@@ -8,6 +8,7 @@
 #include <linux/slab.h>
 #include <linux/gpio.h>
 #include <linux/of_gpio.h>
+#include <linux/moduleparam.h>
 #include <linux/pwm.h>
 #include <video/mipi_display.h>
 #include <drm/drm_property.h>
@@ -47,6 +48,10 @@
 #define OPLUS_ADFR_VSYNC_SWITCH BIT(2)
 #define OPLUS_ADFR_EXTERNAL_TE_TP_VSYNC BIT(3)
 #define OPLUS_ADFR_TIMING_HSKEW 2
+
+static unsigned int backlight_max;
+module_param(backlight_max, uint, 0444);
+MODULE_PARM_DESC(backlight_max, "Cap DT backlight levels at probe (0 uses DT)");
 
 static void dsi_dce_prepare_pps_header(char *buf, u32 pps_delay_ms)
 {
@@ -3052,6 +3057,15 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 		rc = 0;
 	} else {
 		panel->bl_config.brightness_max_level = val;
+	}
+
+	if (backlight_max) {
+		u32 backlight_cap = max(backlight_max, panel->bl_config.bl_min_level);
+
+		panel->bl_config.bl_max_level =
+			min(panel->bl_config.bl_max_level, backlight_cap);
+		panel->bl_config.brightness_max_level =
+			min(panel->bl_config.brightness_max_level, backlight_cap);
 	}
 
 	panel->bl_config.bl_inverted_dbv = utils->read_bool(utils->data,
