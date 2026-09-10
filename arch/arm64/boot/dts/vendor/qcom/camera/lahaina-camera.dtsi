@@ -397,6 +397,7 @@
 
 		msm_cam_smmu_ife {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iommu-faults = "non-fatal";
 			iommus = <&apps_smmu 0x800 0x440>,
 				<&apps_smmu 0x840 0x440>,
 				<&apps_smmu 0xC00 0x440>,
@@ -421,6 +422,7 @@
 
 		msm_cam_smmu_jpeg {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iommu-faults = "non-fatal";
 			iommus = <&apps_smmu 0x2040 0x400>,
 				<&apps_smmu 0x2440 0x400>;
 			cam-smmu-label = "jpeg";
@@ -512,6 +514,7 @@
 
 		msm_cam_smmu_cpas_cdm {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iommu-faults = "non-fatal";
 			iommus = <&apps_smmu 0x20C0 0x400>,
 				<&apps_smmu 0x24C0 0x400>;
 			cam-smmu-label = "cpas-cdm";
