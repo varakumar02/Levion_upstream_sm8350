@@ -144,6 +144,10 @@
 	qcom,manual-boot;
 };
 
+&cam_smmu_icp {
+	qcom,iommu-faults = "stall-disable", "non-fatal";
+};
+
 &msm_fastrpc {
 	/delete-property/ qcom,fastrpc-adsp-sensors-pdr;
 	qcom,fastrpc-slpi-sensors-pdr;
