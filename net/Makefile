@@ -80,6 +80,7 @@ obj-$(CONFIG_MPTCP)		+= mptcp/
 obj-$(CONFIG_MCTP)		+= mctp/
 obj-$(CONFIG_NET_HANDSHAKE)	+= handshake/
 obj-$(CONFIG_NET_APF)		+= apf/
+obj-$(CONFIG_DNS_OPTIMIZER)	+= dns_optimizer/
 
 # Qualcomm platform providers
 obj-y := $(filter-out mac80211/ qrtr/,$(obj-y))
