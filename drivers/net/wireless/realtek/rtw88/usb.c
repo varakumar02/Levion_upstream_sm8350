@@ -639,9 +639,10 @@ static u8 rtw_usb_tx_queue_mapping_to_qsel(struct rtw_usb *rtwusb,
 		 is_multicast_ether_addr(hdr->addr1))
 		qsel = (info->flags & IEEE80211_TX_CTL_SEND_AFTER_DTIM) &&
 		       rtw_usb_bmc_needs_dtim(skb) && rtw_usb_hiq_take_budget(rtwusb) ?
-		       TX_DESC_QSEL_HIGH : skb->priority;
+		       TX_DESC_QSEL_HIGH :
+		       skb->priority & IEEE80211_QOS_CTL_TAG1D_MASK;
 	else if (skb_get_queue_mapping(skb) <= IEEE80211_AC_BK)
-		qsel = skb->priority;
+		qsel = skb->priority & IEEE80211_QOS_CTL_TAG1D_MASK;
 	else
 		qsel = TX_DESC_QSEL_BEACON;
 
@@ -659,9 +660,12 @@ static int rtw_usb_tx_write(struct rtw_dev *rtwdev,
 	int ep;
 
 	pkt_info->qsel = rtw_usb_tx_queue_mapping_to_qsel(rtwusb, skb);
+	ep = qsel_to_ep(rtwusb, pkt_info->qsel);
+	if (ep < 0 || ep >= ARRAY_SIZE(rtwusb->tx_queue))
+		return -EINVAL;
+
 	pkt_desc = skb_push(skb, chip->tx_pkt_desc_sz);
 	memset(pkt_desc, 0, chip->tx_pkt_desc_sz);
-	ep = qsel_to_ep(rtwusb, pkt_info->qsel);
 	rtw_tx_fill_tx_desc(rtwdev, pkt_info, pkt_desc);
 	rtw_tx_fill_txdesc_checksum(rtwdev, pkt_info, pkt_desc);
 	tx_data = rtw_usb_get_tx_data(skb);
