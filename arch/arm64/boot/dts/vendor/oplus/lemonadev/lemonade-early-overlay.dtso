@@ -56,4 +56,10 @@
 &battery_charger {
 	oplus,otg_type = <1>;
 	vreg_s1c-supply = <&S1C>;
+
+	/* 27 W USB PD: 3 A at 9 V */
+	qcom,pd_input_current_charger_ma = <3000>;
+	qcom,input_current_led_ma_warm = <3000>;
+	qcom,input_current_led_ma_normal = <3000>;
+	qcom,led_high_bat_decidegc = <390>;
 };
