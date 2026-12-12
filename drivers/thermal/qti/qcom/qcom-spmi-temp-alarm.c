@@ -640,6 +640,20 @@ static int qpnp_tm_temp_lite_init(struct qpnp_tm_chip *chip)
 	return 0;
 }
 
+/* Device tree overlays can reorder the thermal trips. */
+static int qpnp_tm_lowest_crit_trip(struct thermal_trip *trip, void *data)
+{
+	int *crit_temp = data;
+
+	if (trip->type == THERMAL_TRIP_CRITICAL &&
+	    trip->temperature != THERMAL_TEMP_INVALID &&
+	    (*crit_temp == THERMAL_TEMP_INVALID ||
+	     trip->temperature < *crit_temp))
+		*crit_temp = trip->temperature;
+
+	return 0;
+}
+
 /*
  * This function initializes the internal temp value based on only the
  * current thermal stage and threshold. Setup threshold control and
@@ -690,9 +704,9 @@ static int qpnp_tm_init(struct qpnp_tm_chip *chip)
 	} else {
 		mutex_unlock(&chip->lock);
 
-		ret = thermal_zone_get_crit_temp(chip->tz_dev, &crit_temp);
-		if (ret)
-			crit_temp = THERMAL_TEMP_INVALID;
+		crit_temp = THERMAL_TEMP_INVALID;
+		thermal_zone_for_each_trip(chip->tz_dev, qpnp_tm_lowest_crit_trip,
+					   &crit_temp);
 
 		mutex_lock(&chip->lock);
 
