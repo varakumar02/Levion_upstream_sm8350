@@ -20,4 +20,26 @@ struct task_cputime {
 	unsigned long long		sum_exec_runtime;
 };
 
+#ifdef CONFIG_SCHED_BORE
+#define BORE_BC_TIMESTAMP_SHIFT 16
+
+struct bore_bc {
+	union {
+		struct {
+			u64 timestamp:48;
+			u64 penalty:16;
+		};
+		u64 value;
+	};
+};
+
+struct bore_ctx {
+	u16 prev_penalty;
+	u16 curr_penalty;
+	u16 penalty;
+	bool stop_update;
+	bool futex_waiting;
+};
+#endif /* CONFIG_SCHED_BORE */
+
 #endif /* _LINUX_SCHED_TYPES_H */

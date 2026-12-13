@@ -49,7 +49,7 @@ static inline u32 log2p1_u64_u32fp(u64 v, u8 fp) {
 
 void bore_note_sleep(struct task_struct *p, u64 now)
 {
-	p->bore.credit_sleep = now;
+	p->bore_credit_sleep = now;
 }
 
 u64 bore_credit_ns(struct task_struct *p)
@@ -57,10 +57,10 @@ u64 bore_credit_ns(struct task_struct *p)
 	u64 cap = (u64)sched_credit_cap_us * 1000ULL;
 	u64 slept = 0, credit = 0;
 
-	if (p->bore.credit_sleep) {
-		slept = rq_clock(task_rq(p)) - p->bore.credit_sleep;
+	if (p->bore_credit_sleep) {
+		slept = rq_clock(task_rq(p)) - p->bore_credit_sleep;
 		if ((s64)slept > 0) {
-			p->bore.credit_sleep = 0;
+			p->bore_credit_sleep = 0;
 			credit = slept < cap ? slept : cap;
 		} else {
 			slept = 0;
@@ -139,8 +139,8 @@ void update_curr_bore(struct task_struct *p, u64 delta_exec) {
 	struct bore_ctx *ctx = &p->bore;
 	if (ctx->stop_update) return;
 
-	ctx->burst_time += delta_exec;
-	u32 curr_penalty = ctx->curr_penalty = calc_burst_penalty(ctx->burst_time);
+	p->bore_burst_time += delta_exec;
+	u32 curr_penalty = ctx->curr_penalty = calc_burst_penalty(p->bore_burst_time);
 
 	if (curr_penalty <= ctx->prev_penalty) return;
 	update_penalty(p);
@@ -151,7 +151,7 @@ void restart_burst_bore(struct task_struct *p) {
 	u32 new_penalty = binary_smooth(ctx->curr_penalty, ctx->prev_penalty);
 	ctx->prev_penalty = new_penalty;
 	ctx->curr_penalty = 0;
-	ctx->burst_time = 0;
+	p->bore_burst_time = 0;
 	update_penalty(p);
 }
 
@@ -237,7 +237,7 @@ static void update_subtree_cache(struct task_struct *p, bool use_leaves, u64 now
 		thread = next_thread(thread);
 	} while (thread != p && ++thread_count < BURST_CACHE_THREAD_LIMIT);
 done:
-	update_burst_cache(&leader->bore.subtree, leader, count, total, now);
+	update_burst_cache(&leader->bore_subtree, leader, count, total, now);
 }
 
 static u32 inherit_from_parent(struct task_struct *parent,
@@ -247,7 +247,7 @@ static u32 inherit_from_parent(struct task_struct *parent,
 	if (clone_flags & CLONE_PARENT)
 		parent = rcu_dereference(parent->real_parent);
 
-	struct bore_bc *bc = &parent->group_leader->bore.subtree;
+	struct bore_bc *bc = &parent->group_leader->bore_subtree;
 
 	if (burst_cache_expired(bc, now))
 		update_subtree_cache(parent, false, now);
@@ -269,11 +269,11 @@ static u32 inherit_from_ancestor_hub(struct task_struct *parent,
 
 	for (struct task_struct *next;
 			(next = rcu_dereference(ancestor->real_parent)) != ancestor &&
-			burst_cache_expired(&ancestor->group_leader->bore.subtree, now) &&
+			burst_cache_expired(&ancestor->group_leader->bore_subtree, now) &&
 			!has_more_children(ancestor, known_children);
 			ancestor = next, known_children = 1) {}
 
-	struct bore_bc *bc = &ancestor->group_leader->bore.subtree;
+	struct bore_bc *bc = &ancestor->group_leader->bore_subtree;
 
 	if (burst_cache_expired(bc, now))
 		update_subtree_cache(ancestor, true, now);
@@ -285,7 +285,7 @@ static u32 inherit_from_ancestor_hub(struct task_struct *parent,
 static u32 inherit_from_thread_group(struct task_struct *p, u64 now) {
 	struct bore_bc bc_val;
 	struct task_struct *leader = p->group_leader;
-	struct bore_bc *bc = &leader->bore.group;
+	struct bore_bc *bc = &leader->bore_group;
 
 	if (burst_cache_expired(bc, now)) {
 		struct task_struct *sibling;
@@ -326,18 +326,24 @@ void task_fork_bore(struct task_struct *p,
 	if (ctx->prev_penalty < inherited_penalty)
 		ctx->prev_penalty = inherited_penalty;
 	ctx->curr_penalty  = 0;
-	ctx->burst_time    = 0;
-	ctx->credit_sleep  = 0;
+	p->bore_burst_time = 0;
+	p->bore_credit_sleep = 0;
 	ctx->stop_update   = false;
 	ctx->futex_waiting = false;
-	ctx->subtree.value = 0;
-	ctx->group.value   = 0;
+	p->bore_subtree.value = 0;
+	p->bore_group.value = 0;
 	update_penalty(p);
 	rcu_read_unlock();
 }
 
 void reset_task_bore(struct task_struct *p)
-{ memset(&p->bore, 0, sizeof(struct bore_ctx)); }
+{
+	p->bore = (struct bore_ctx){};
+	p->bore_burst_time = 0;
+	p->bore_credit_sleep = 0;
+	p->bore_subtree.value = 0;
+	p->bore_group.value = 0;
+}
 
 static void update_inherit_type(void) {
 	switch(sched_burst_inherit_type) {
