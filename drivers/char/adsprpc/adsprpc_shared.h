@@ -895,6 +895,7 @@ struct fastrpc_file {
 	int pd_type; /* Process type on remote subsystem */
 	struct fastrpc_apps *apps;
 	struct dentry *debugfs_file;
+	struct mutex qos_mutex;
 	struct dev_pm_qos_request *dev_pm_qos_req;
 	int qos_request;
 	struct mutex map_mutex;

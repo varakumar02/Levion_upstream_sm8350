@@ -6212,6 +6212,7 @@ bail:
 	mutex_destroy(&fl->signal_create_mutex);
 	mutex_destroy(&fl->map_mutex);
 	mutex_destroy(&fl->internal_map_mutex);
+	mutex_destroy(&fl->qos_mutex);
 	kfree(fl->dev_pm_qos_req);
 	kfree(fl->gidlist.gids);
 	kfree(fl);
@@ -6240,7 +6241,7 @@ static int fastrpc_device_release(struct inode *inode, struct file *file)
 	if (!fl)
 		return 0;
 
-	if (fl->qos_request && fl->dev_pm_qos_req) {
+	if (fl->dev_pm_qos_req) {
 		for (ii = 0; ii < me->lowest_capacity_core_count; ii++) {
 			if (!dev_pm_qos_request_active(&fl->dev_pm_qos_req[ii]))
 				continue;
@@ -6645,6 +6646,7 @@ static int fastrpc_device_open(struct inode *inode, struct file *filp)
 	fl->sharedbuf_info.buf_fd = -1;
 	mutex_init(&fl->internal_map_mutex);
 	mutex_init(&fl->map_mutex);
+	mutex_init(&fl->qos_mutex);
 	spin_lock_irqsave(&me->hlock, irq_flags);
 	hlist_add_head(&fl->hn, &me->drivers);
 	spin_unlock_irqrestore(&me->hlock, irq_flags);
@@ -6935,9 +6937,10 @@ int fastrpc_internal_control(struct fastrpc_file *fl,
 		 * id 0. If DT property 'qcom,single-core-latency-vote' is enabled
 		 * then add voting request for only one core of cluster id 0.
 		 */
+		mutex_lock(&fl->qos_mutex);
 		for (cpu = 0; cpu < me->lowest_capacity_core_count; cpu++) {
 
-			if (!fl->qos_request) {
+			if (!dev_pm_qos_request_active(&fl->dev_pm_qos_req[cpu])) {
 				err = dev_pm_qos_add_request(
 						get_cpu_device(cpu),
 						&fl->dev_pm_qos_req[cpu],
@@ -6959,6 +6962,7 @@ int fastrpc_internal_control(struct fastrpc_file *fl,
 			fl->qos_request = 1;
 			err = 0;
 		}
+		mutex_unlock(&fl->qos_mutex);
 		/* Ensure CPU feature map updated to DSP for early WakeUp */
 		fastrpc_send_cpuinfo_to_dsp(fl);
 		break;
