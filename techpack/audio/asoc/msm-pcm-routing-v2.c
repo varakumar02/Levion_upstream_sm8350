@@ -33647,12 +33647,12 @@ static const struct snd_kcontrol_new tert_mi2s_vi_fb_mux =
 	SOC_DAPM_ENUM_EXT("TERT_MI2S_RX_VI_FB_MUX", tert_mi2s_vi_fb_enum,
 		spkr_prot_get_vi_lch_port, spkr_prot_put_vi_lch_port);
 
-static const struct snd_soc_dapm_widget lemonadep_vi_fb_widgets[] = {
+static const struct snd_soc_dapm_widget oneplus_9_series_vi_fb_widgets[] = {
 	SND_SOC_DAPM_MUX("TERT_MI2S_RX_VI_FB_MUX", SND_SOC_NOPM, 0, 0,
 			 &tert_mi2s_vi_fb_mux),
 };
 
-static const struct snd_soc_dapm_route lemonadep_vi_fb_routes[] = {
+static const struct snd_soc_dapm_route oneplus_9_series_vi_fb_routes[] = {
 	{ "TERT_MI2S_RX_VI_FB_MUX", "TERT_MI2S_TX", "TERT_MI2S_TX" },
 	{ "TERT_MI2S_RX", NULL, "TERT_MI2S_RX_VI_FB_MUX" },
 };
@@ -44148,17 +44148,21 @@ static void snd_soc_dapm_new_controls_mi2s(struct snd_soc_component *component)
         snd_soc_dapm_new_controls(&component->dapm,
                                 msm_qdsp6_widgets_mi2s,
                                 ARRAY_SIZE(msm_qdsp6_widgets_mi2s));
-	if (of_machine_is_compatible("oneplus,lemonadep"))
-		snd_soc_dapm_new_controls(&component->dapm, lemonadep_vi_fb_widgets,
-					  ARRAY_SIZE(lemonadep_vi_fb_widgets));
+	if (of_machine_is_compatible("oneplus,lemonadep") ||
+	    of_machine_is_compatible("oneplus,lemonade"))
+		snd_soc_dapm_new_controls(&component->dapm,
+					  oneplus_9_series_vi_fb_widgets,
+					  ARRAY_SIZE(oneplus_9_series_vi_fb_widgets));
 }
 static void snd_soc_dapm_add_routes_mi2s(struct snd_soc_component *component)
 {
         snd_soc_dapm_add_routes(&component->dapm, intercon_mi2s,
                 ARRAY_SIZE(intercon_mi2s));
-	if (of_machine_is_compatible("oneplus,lemonadep"))
-		snd_soc_dapm_add_routes(&component->dapm, lemonadep_vi_fb_routes,
-				       ARRAY_SIZE(lemonadep_vi_fb_routes));
+	if (of_machine_is_compatible("oneplus,lemonadep") ||
+	    of_machine_is_compatible("oneplus,lemonade"))
+		snd_soc_dapm_add_routes(&component->dapm,
+				       oneplus_9_series_vi_fb_routes,
+				       ARRAY_SIZE(oneplus_9_series_vi_fb_routes));
 }
 #else
 static void snd_soc_dapm_new_controls_mi2s(struct snd_soc_component *component)
