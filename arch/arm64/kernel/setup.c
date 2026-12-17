@@ -206,15 +206,17 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 	dump_stack_set_arch_desc("%s (DT)", name);
 }
 
-static void __init fix_lemonadep_charger_cmdline(void)
+static void __init fix_oneplus_9_series_charger_cmdline(void)
 {
 	static char parsed[COMMAND_LINE_SIZE] __initdata;
 	static char filtered[COMMAND_LINE_SIZE] __initdata;
 	bool charger = false, usb_charger = false, changed = false;
 	char *args, *dest = filtered;
 	size_t len = strlen(boot_command_line);
+	unsigned long root = of_get_flat_dt_root();
 
-	if (!of_flat_dt_is_compatible(of_get_flat_dt_root(), "oneplus,lemonadep"))
+	if (!of_flat_dt_is_compatible(root, "oneplus,lemonadep") &&
+	    !of_flat_dt_is_compatible(root, "oneplus,lemonade"))
 		return;
 
 	/* Android init uses the first mode, but the ABL also passes normal. */
@@ -247,7 +249,7 @@ static void __init fix_lemonadep_charger_cmdline(void)
 	if (charger && usb_charger && changed) {
 		*dest = '\0';
 		strscpy(boot_command_line, filtered, COMMAND_LINE_SIZE);
-		pr_info("lemonadep: kept charger mode for USB power-on\n");
+		pr_info("OnePlus 9 series: kept charger mode for USB power-on\n");
 	}
 }
 
@@ -336,7 +338,7 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	early_ioremap_init();
 
 	setup_machine_fdt(__fdt_pointer);
-	fix_lemonadep_charger_cmdline();
+	fix_oneplus_9_series_charger_cmdline();
 
 	/*
 	 * Initialise the static keys early as they may be enabled by the

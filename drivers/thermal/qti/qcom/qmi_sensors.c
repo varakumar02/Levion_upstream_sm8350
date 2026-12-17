@@ -636,7 +636,8 @@ data_fetch_err:
 static int qmi_sens_device_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
-	bool early_zones = of_machine_is_compatible("oneplus,lemonadep");
+	bool early_zones = of_machine_is_compatible("oneplus,lemonadep") ||
+			   of_machine_is_compatible("oneplus,lemonade");
 	int ret = 0, idx = 0;
 	struct qmi_sensor *sensor;
 	struct qmi_ts_instance *ts;
@@ -668,7 +669,7 @@ static int qmi_sens_device_probe(struct platform_device *pdev)
 		}
 
 		if (early_zones) {
-			/* The lemonadep Thermal HAL discovers these zones at boot. */
+			/* The OnePlus 9 series Thermal HAL discovers these zones at boot. */
 			list_for_each_entry(sensor, &ts->ts_sensor_list, ts_node) {
 				switch (sensor->sens_type) {
 				case QMI_TS_PA:
