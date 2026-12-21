@@ -1111,6 +1111,12 @@ walt_select_task_rq_fair(void *unused, struct task_struct *p, int prev_cpu,
 	sibling_count_hint = p->wake_q_count;
 	p->wake_q_count = 0;
 
+	if (sysctl_sched_cass) {
+		*target_cpu = walt_cass_select_cpu(p, prev_cpu, sync);
+		if (*target_cpu >= 0)
+			return;
+	}
+
 	*target_cpu = walt_find_energy_efficient_cpu(p, prev_cpu, sync, sibling_count_hint);
 }
 
@@ -1518,6 +1524,8 @@ static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct 
 
 void walt_cfs_init(void)
 {
+	walt_cass_init();
+
 	register_trace_android_rvh_select_task_rq_fair(walt_select_task_rq_fair, NULL);
 
 	register_trace_android_vh_binder_wakeup_ilocked(walt_binder_low_latency_set, NULL);

@@ -1210,6 +1210,15 @@ struct ctl_table walt_table[] = {
 		.extra2		= SYSCTL_ONE,
 	},
 	{
+		.procname       = "sched_cass",
+		.data           = &sysctl_sched_cass,
+		.maxlen         = sizeof(unsigned int),
+		.mode           = 0644,
+		.proc_handler   = proc_dointvec_minmax,
+		.extra1		= SYSCTL_ZERO,
+		.extra2		= SYSCTL_ONE,
+	},
+	{
 		.procname       = "sched_suppress_region2",
 		.data           = &sysctl_sched_suppress_region2,
 		.maxlen         = sizeof(unsigned int),
