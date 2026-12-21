@@ -13,6 +13,13 @@
  * OnePlus 5.4 leaves the fixed SoC limiter disabled.
  * PMIC voltage and current limits use separate sensors.
  */
+&soc {
+	oplus_sim_detect {
+		compatible = "oplus, sim_detect";
+		Hw,sim_det = "modem_det";
+	};
+};
+
 &bcl_soc {
 	status = "disabled";
 };
