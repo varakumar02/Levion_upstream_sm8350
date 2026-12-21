@@ -7,6 +7,13 @@ config QSEECOM
 	  Provide /dev/qseecom for the existing OnePlus TrustZone clients,
 	  including Keymaster, and register the QSEECom proxy operations.
 
+config QRNG
+	bool "Qualcomm hardware random number generator"
+	depends on ARCH_QCOM && HW_RANDOM
+	help
+	  Feeds the Qualcomm PRNG block into /dev/hw_random and provides
+	  /dev/msm-rng, as on the 5.4 kernel.
+
 config QCOM_SMCINVOKE
 	bool "Qualcomm legacy SMCInvoke transport for SM8350"
 	depends on QSEECOM
