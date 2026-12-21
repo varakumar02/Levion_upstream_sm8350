@@ -1202,6 +1202,11 @@ ifeq ($(KBUILD_EXTMOD),)
 endif
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)include/uapi
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)arch/$(SRCARCH)/include/uapi
+ifeq ($(KBUILD_EXTMOD),)
+	$(Q)$(MAKE) $(hdr-inst)=techpack/audio/include/uapi dst=usr/include/audio
+	$(Q)$(MAKE) $(hdr-inst)=techpack/camera/include/uapi
+	$(Q)$(MAKE) $(hdr-inst)=techpack/display/include/uapi
+endif
 
 ifeq ($(KBUILD_EXTMOD),)
 
