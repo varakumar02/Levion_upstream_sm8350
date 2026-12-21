@@ -5,6 +5,9 @@ obj-$(CONFIG_QSEECOM) += qseecom_dlkm.o
 qseecom_dlkm-y := qseecom/qseecom.o
 qseecom_dlkm-$(CONFIG_COMPAT) += qseecom/qseecom_32bit_impl.o
 
+obj-$(CONFIG_QRNG) += qrng_dlkm.o
+qrng_dlkm-y := qrng/msm_rng.o
+
 obj-$(CONFIG_QCOM_SMCINVOKE) += smcinvoke_dlkm.o
 smcinvoke_dlkm-y := smcinvoke/compat/smcinvoke_kernel.o smcinvoke/compat/smcinvoke.o
 
