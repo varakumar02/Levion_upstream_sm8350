@@ -1232,6 +1232,9 @@ ifeq ($(KBUILD_EXTMOD),)
 			$(srctree)/drivers/dma-buf/ioncompat/include/uapi/linux/$$header \
 			usr/include/linux/$$header || exit 1; \
 	done
+	$(Q)$(CONFIG_SHELL) $(srctree)/scripts/headers_install.sh \
+		$(srctree)/techpack/audio/include/uapi/sound/compress_offload.h \
+		usr/include/sound/compress_offload.h
 endif
 
 ifeq ($(KBUILD_EXTMOD),)
