@@ -3036,8 +3036,12 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 		"qcom,mdss-dsi-bl-inverted-dbv");
 
 	if (!utils->read_string(utils->data, "oplus,mdss-dsi-vendor-name",
-				&vendor))
+				&vendor)) {
 		panel->bl_config.amb670_curve = !strcmp(vendor, "AMB670YF01");
+		/* Both OnePlus 9 series panels hold HBM and dim for a whole fingerprint session. */
+		panel->bl_config.fod_session = panel->bl_config.amb670_curve ||
+			!strcmp(vendor, "AMB655X");
+	}
 	if (panel->bl_config.amb670_curve) {
 		panel->bl_config.bl_max_level = AMB670_BRIGHTNESS_MAX;
 		panel->bl_config.brightness_max_level = AMB670_BRIGHTNESS_MAX;
@@ -5017,8 +5021,8 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 		if (dsi_panel_is_type_oled(panel))
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 							"ibb", REGULATOR_MODE_NORMAL);
-		/* AMB670 AOD fingerprint HBM has already sent panel NOLP. */
-		if (panel->bl_config.amb670_curve && panel->fingerprint_hbm &&
+		/* AOD fingerprint HBM has already sent panel NOLP. */
+		if (panel->bl_config.fod_session && panel->fingerprint_hbm &&
 		    panel->fingerprint_hbm_aod)
 			goto update_power_mode;
 		command = dsi_panel_pick_amb670_pvt(panel, DSI_CMD_SET_NOLP,

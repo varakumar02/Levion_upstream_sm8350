@@ -263,7 +263,7 @@ static void oplus_fod_notify(bool pressed)
 
 static bool oplus_fod_uses_session_hbm(const struct dsi_panel *panel)
 {
-	return panel->bl_config.amb670_curve &&
+	return panel->bl_config.fod_session &&
 		READ_ONCE(panel->power_mode) == SDE_MODE_DPMS_ON;
 }
 
@@ -346,7 +346,7 @@ static bool oplus_fod_defer_release(struct dsi_display *display, struct drm_crtc
 
 	mutex_lock(&panel->panel_lock);
 	pending = panel->fingerprint_hbm_release_pending;
-	if (!pending && panel->bl_config.amb670_curve && panel->fingerprint_hbm &&
+	if (!pending && panel->bl_config.fod_session && panel->fingerprint_hbm &&
 	    panel->power_mode == SDE_MODE_DPMS_ON &&
 	    to_sde_crtc_state(crtc->state)->fod_dim_layer.rect.w) {
 		/* Let the first frame without the dim layer end illumination. */

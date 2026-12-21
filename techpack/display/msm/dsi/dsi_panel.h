@@ -138,6 +138,7 @@ struct dsi_backlight_config {
 	u32 bl_scale_sv;
 	bool bl_inverted_dbv;
 	bool amb670_curve;
+	bool fod_session;
 	/* digital dimming backlight LUT */
 	struct drm_property_blob *dimming_bl_lut;
 	u32 dimming_min_bl;
