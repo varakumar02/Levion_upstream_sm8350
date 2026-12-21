@@ -1280,7 +1280,8 @@ static int init_proc_chg_log(void)
 	return 0;
 }
 
-static void oplus_chg_set_awake(struct oplus_chg_chip *chip, bool awake);
+static void oplus_chg_set_awake(struct oplus_chg_chip *chip, bool awake,
+			       unsigned int timeout_ms);
 
 static ssize_t chg_cycle_write(struct file *file,
 		const char __user *buff, size_t count, loff_t *ppos)
@@ -1322,7 +1323,7 @@ static ssize_t chg_cycle_write(struct file *file,
 	} else if (strncmp(proc_chg_cycle_data, "wakelock", 8) == 0) {
 		charger_xlog_printk(CHG_LOG_CRTI, "set wakelock.\n");
 		g_charger_chip->unwakelock_chg = 0;
-		oplus_chg_set_awake(g_charger_chip, true);
+		oplus_chg_set_awake(g_charger_chip, true, 0);
 		g_charger_chip->chg_ops->charger_unsuspend();
 		g_charger_chip->chg_ops->charging_enable();
 		g_charger_chip->mmi_chg = 1;
@@ -1346,7 +1347,7 @@ static ssize_t chg_cycle_write(struct file *file,
 			oplus_warp_turn_off_fastchg();
 			g_charger_chip->mmi_fastchg = 0;
 		}
-		oplus_chg_set_awake(g_charger_chip, false);
+		oplus_chg_set_awake(g_charger_chip, false, 0);
 		if (g_charger_chip->chg_ops->oplus_chg_wdt_enable)
 			g_charger_chip->chg_ops->oplus_chg_wdt_enable(false);
 	} else if (strncmp(proc_chg_cycle_data, "powersave", 9) == 0) {
@@ -2205,7 +2206,8 @@ static void oplus_chg_awake_init(struct oplus_chg_chip *chip)
 #endif
 }
 
-static void oplus_chg_set_awake(struct oplus_chg_chip *chip, bool awake)
+static void oplus_chg_set_awake(struct oplus_chg_chip *chip, bool awake,
+			       unsigned int timeout_ms)
 {
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 9, 0))
 	if (chip->unwakelock_chg == 1 && awake == true) {
@@ -2231,9 +2233,14 @@ static void oplus_chg_set_awake(struct oplus_chg_chip *chip, bool awake)
 	if (!chip || !chip->suspend_ws)
 		return;
 
-	if (awake && !pm_flag) {
+	/* A factory request can replace the SM8350 detection timer. */
+	if (awake && (!pm_flag ||
+		      (IS_ENABLED(CONFIG_OPLUS_SM8350_CHARGER) && !timeout_ms))) {
 		pm_flag = true;
-		__pm_stay_awake(chip->suspend_ws);
+		if (timeout_ms)
+			__pm_wakeup_event(chip->suspend_ws, timeout_ms);
+		else
+			__pm_stay_awake(chip->suspend_ws);
 	} else if (!awake && pm_flag) {
 		__pm_relax(chip->suspend_ws);
 		pm_flag = false;
@@ -6060,7 +6067,9 @@ void oplus_charger_detect_check(struct oplus_chg_chip *chip)
 #else
 	if (chip->chg_ops->check_chrdet_status()) {
 #endif
-		oplus_chg_set_awake(chip, true);
+		/* Match the SM8350 wakeup window for charger detection in 5.4. */
+		oplus_chg_set_awake(chip, true,
+			IS_ENABLED(CONFIG_OPLUS_SM8350_CHARGER) ? 500 : 0);
 #ifndef CONFIG_OPLUS_CHARGER_MTK
 #ifndef OPLUS_CHG_OP_DEF
 		if (chip->wireless_support && oplus_wpc_get_fw_updating() == true) {
@@ -6188,7 +6197,7 @@ void oplus_charger_detect_check(struct oplus_chg_chip *chip)
 		if (chip->chg_ops->get_charging_enable() == true) {
 			oplus_chg_turn_off_charging(chip);
 		}
-		oplus_chg_set_awake(chip, false);
+		oplus_chg_set_awake(chip, false, 0);
 	}
 }
 static void oplus_get_smooth_soc_switch(struct oplus_chg_chip *chip)
