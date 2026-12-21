@@ -6176,7 +6176,7 @@ static void _sde_crtc_setup_fod_dim(struct sde_crtc_state *cstate,
 		}
 	}
 	/* Keep the background dimmed when a window transition supplies a color fill. */
-	if (!oplus_fod_session_dim(display) && (!pressed || cstate->num_dim_layers))
+	if (!oplus_fod_session_dim(display, pressed) && (!pressed || cstate->num_dim_layers))
 		return;
 
 	alpha = oplus_fod_dim_alpha(display, aod);

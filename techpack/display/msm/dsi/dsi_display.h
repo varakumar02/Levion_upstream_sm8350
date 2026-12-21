@@ -694,7 +694,7 @@ int dsi_display_set_backlight_locked(struct dsi_display *display, u32 bl_lvl);
 u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod);
 int dsi_display_cmd_engine_enable(struct dsi_display *display);
 int dsi_display_cmd_engine_disable(struct dsi_display *display);
-bool oplus_fod_session_dim(const struct dsi_display *display);
+bool oplus_fod_session_dim(const struct dsi_display *display, bool pressed);
 bool oplus_fod_hbm_pending(const struct dsi_display *display);
 void oplus_fod_start_session(struct dsi_display *display);
 void oplus_fod_complete_frame(struct dsi_display *display, bool pressed);

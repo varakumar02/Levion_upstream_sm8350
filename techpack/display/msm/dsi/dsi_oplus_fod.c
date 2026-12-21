@@ -267,16 +267,23 @@ static bool oplus_fod_uses_session_hbm(const struct dsi_panel *panel)
 		READ_ONCE(panel->power_mode) == SDE_MODE_DPMS_ON;
 }
 
-bool oplus_fod_session_dim(const struct dsi_display *display)
+static bool oplus_fod_press_only(const struct dsi_panel *panel)
+{
+	return panel->bl_config.fod_session && !panel->bl_config.amb670_curve;
+}
+
+bool oplus_fod_session_dim(const struct dsi_display *display, bool pressed)
 {
 	return display && display == READ_ONCE(fod_display) && READ_ONCE(fod_armed) &&
 		oplus_fod_uses_session_hbm(display->panel) &&
+		(pressed || !oplus_fod_press_only(display->panel)) &&
 		READ_ONCE(display->panel->bl_config.bl_level);
 }
 
 bool oplus_fod_hbm_pending(const struct dsi_display *display)
 {
-	return oplus_fod_session_dim(display) &&
+	/* Callers have already seen the dim layer in this frame. */
+	return oplus_fod_session_dim(display, true) &&
 		!READ_ONCE(display->panel->fingerprint_hbm);
 }
 
@@ -320,10 +327,15 @@ void oplus_fod_commit_release(struct dsi_display *display)
 		return;
 
 	panel = display->panel;
-	if (!READ_ONCE(panel->fingerprint_hbm_release_pending))
+	if (!READ_ONCE(panel->fingerprint_hbm_release_pending) &&
+	    !(oplus_fod_press_only(panel) && READ_ONCE(panel->fingerprint_hbm)))
 		return;
 
 	mutex_lock(&panel->panel_lock);
+	/* The finger is gone from the screen: don't depend on userspace to say so. */
+	if (oplus_fod_press_only(panel) && panel->fingerprint_hbm &&
+	    !panel->fingerprint_hbm_aod && panel->power_mode == SDE_MODE_DPMS_ON)
+		WRITE_ONCE(panel->fingerprint_hbm_release_pending, true);
 	if (panel->fingerprint_hbm_release_pending) {
 		ret = oplus_fod_set_hbm_locked(display, false);
 		if (!ret || !panel->panel_initialized)
