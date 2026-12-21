@@ -657,4 +657,17 @@ source "drivers/misc/keba/Kconfig"
 source "drivers/misc/tri_state_key/Kconfig"
 source "drivers/misc/aw8697_haptic/Kconfig"
 
+config SIM_DETECT
+	tristate "OPLUS SIM card tray detection"
+	help
+	  Reports whether the SIM tray is inserted in /proc/sim_detect, read
+	  from a GPIO or asked from the modem over OEM QMI.
+
+config OEM_QMI
+	tristate "OPLUS OEM QMI client"
+	depends on QCOM_QMI_HELPERS
+	help
+	  QMI client for the OPLUS OEM modem service, used by SIM tray
+	  detection and the eSIM GPIO controller.
+
 endmenu
