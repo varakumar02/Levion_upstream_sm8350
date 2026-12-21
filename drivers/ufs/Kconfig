@@ -27,4 +27,11 @@ source "drivers/ufs/core/Kconfig"
 
 source "drivers/ufs/host/Kconfig"
 
+config OPLUS_FEATURE_UFS
+	tristate "OPLUS UFS additions"
+	help
+	  OPLUS UFS additions from the 5.4 kernel.
+
+source "drivers/ufs/oplus_ufs/Kconfig"
+
 endif

@@ -3,3 +3,4 @@
 # The link order is important here. ufshcd-core must initialize
 # before vendor drivers.
 obj-$(CONFIG_SCSI_UFSHCD)	+= core/ host/
+obj-$(CONFIG_OPLUS_FEATURE_UFS) += oplus_ufs/
