@@ -89,6 +89,10 @@ setup_clang() {
     green "[✓] $(clang --version | head -1)"
 }
 
+# Shown in uname -v and /proc/version; can be set for one build from the environment
+export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-varakumar02}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-levion}"
+
 kmake() { make -C "${KDIR}" O="${OUT}" ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- -j"${JOBS}" "$@"; }
 
 configure() {
