@@ -59,6 +59,10 @@ static struct addr_range percpu_range = {
 	"__per_cpu_start", "__per_cpu_end", -1ULL, 0
 };
 
+static struct addr_range dyndbg_range = {
+	"__start___dyndbg", "__stop___dyndbg", -1ULL, 0
+};
+
 static struct sym_entry **table;
 static unsigned int table_size, table_cnt;
 static int all_symbols;
@@ -167,6 +171,7 @@ static struct sym_entry *read_symbol(FILE *in, char **buf, size_t *buf_len)
 
 	check_symbol_range(name, addr, text_ranges, ARRAY_SIZE(text_ranges));
 	check_symbol_range(name, addr, &percpu_range, 1);
+	check_symbol_range(name, addr, &dyndbg_range, 1);
 
 	/* include the type field in the symbol name, so that it gets
 	 * compressed together */
@@ -206,6 +211,11 @@ static bool string_starts_with(const char *s, const char *prefix)
 static int symbol_valid(const struct sym_entry *s)
 {
 	const char *name = sym_name(s);
+
+	/* Dynamic debug enumerates its descriptors through section boundaries. */
+	if (omit_linker_records && s->sym[0] == 'd' &&
+	    s->addr >= dyndbg_range.start && s->addr < dyndbg_range.end)
+		return 0;
 
 	if (omit_linker_records &&
 	    ((s->sym[0] == 'r' && string_starts_with(name, "__ksymtab_")) ||
