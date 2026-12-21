@@ -129,6 +129,33 @@
 		qcom,ssr-name = "mpss";
 		qcom,subsys-index = <8>;
 	};
+
+	qcom,lpass@17300000 {
+		compatible = "qcom,subsys-remoteproc";
+		reg = <0x17300000 0x100>;
+		qcom,rproc-handle = <&adsp_pas>;
+		qcom,subsys-name = "adsp";
+		qcom,ssr-name = "lpass";
+		qcom,subsys-index = <1>;
+	};
+
+	qcom,turing@98900000 {
+		compatible = "qcom,subsys-remoteproc";
+		reg = <0x98900000 0x100>;
+		qcom,rproc-handle = <&cdsp_pas>;
+		qcom,subsys-name = "cdsp";
+		qcom,ssr-name = "cdsp";
+		qcom,subsys-index = <2>;
+	};
+
+	qcom,ssc@5c00000 {
+		compatible = "qcom,subsys-remoteproc";
+		reg = <0x5c00000 0x100>;
+		qcom,rproc-handle = <&slpi_pas>;
+		qcom,subsys-name = "slpi";
+		qcom,ssr-name = "dsps";
+		qcom,subsys-index = <3>;
+	};
 };
 
 &soc {
