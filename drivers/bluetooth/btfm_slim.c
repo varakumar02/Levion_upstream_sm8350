@@ -169,6 +169,8 @@ int btfm_slim_disable_ch(struct btfmslim *btfmslim, struct btfmslim_ch *ch,
 	int ret = -1;
 	int i = 0;
 	int chipset_ver = 0;
+	struct btfmslim_ch *chan = ch;
+
 	if (!btfmslim || !ch)
 		return -EINVAL;
 
@@ -216,18 +218,19 @@ int btfm_slim_disable_ch(struct btfmslim *btfmslim, struct btfmslim_ch *ch,
 			}
 		}
 	}
-	ch->dai.sconfig.port_mask = 0;
-	if (ch->dai.sconfig.chs != NULL) {
-		kfree(ch->dai.sconfig.chs);
+	/* The loop above moved ch past this stream; the state lives in its first channel. */
+	chan->dai.sconfig.port_mask = 0;
+	if (chan->dai.sconfig.chs != NULL) {
+		kfree(chan->dai.sconfig.chs);
 		BTFMSLIM_INFO("setting ch->dai.sconfig.chs to NULL");
-		ch->dai.sconfig.chs = NULL;
+		chan->dai.sconfig.chs = NULL;
 	} else
 		BTFMSLIM_ERR("ch->dai.sconfig.chs is already NULL");
 
 	if (btfm_num_ports_open > 0)
 		btfm_num_ports_open--;
 
-	ch->dai.sruntime = NULL;
+	chan->dai.sruntime = NULL;
 
 	BTFMSLIM_INFO("btfm_num_ports_open: %d", btfm_num_ports_open);
 
