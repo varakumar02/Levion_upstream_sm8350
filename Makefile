@@ -1206,6 +1206,11 @@ ifeq ($(KBUILD_EXTMOD),)
 	$(Q)$(MAKE) $(hdr-inst)=techpack/audio/include/uapi dst=usr/include/audio
 	$(Q)$(MAKE) $(hdr-inst)=techpack/camera/include/uapi
 	$(Q)$(MAKE) $(hdr-inst)=techpack/display/include/uapi
+	$(Q)for header in msm_ion.h msm_ion_ids.h; do \
+		$(CONFIG_SHELL) $(srctree)/scripts/headers_install.sh \
+			$(srctree)/drivers/dma-buf/ioncompat/include/uapi/linux/$$header \
+			usr/include/linux/$$header || exit 1; \
+	done
 endif
 
 ifeq ($(KBUILD_EXTMOD),)
