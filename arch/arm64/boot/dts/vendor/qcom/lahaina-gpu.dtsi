@@ -49,7 +49,7 @@
 		nvmem-cells = <&gpu_speed_bin>;
 		nvmem-cell-names = "speed_bin";
 
-		qcom,tzone-names = "gpuss-0", "gpuss-1";
+		qcom,tzone-names = "gpuss-0-usr", "gpuss-1-usr";
 
 		interconnect-names = "gpu_icc_path";
 		interconnects = <&gem_noc MASTER_GFX3D &mc_virt SLAVE_EBI1>;
