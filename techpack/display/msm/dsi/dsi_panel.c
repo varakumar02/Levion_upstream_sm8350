@@ -920,8 +920,8 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 		if (rc)
 			return rc;
 	} else if (panel->bl_config.amb670_curve && panel->aod_low_light &&
-		   (panel->power_mode == SDE_MODE_DPMS_LP1 ||
-		    panel->power_mode == SDE_MODE_DPMS_LP2)) {
+		   panel->power_mode == SDE_MODE_DPMS_LP2) {
+		/* LP1 uses the panel's AOD light mode before system suspend. */
 		bl_lvl = dsi_panel_amb670_aod_brightness(bl_lvl);
 	}
 
