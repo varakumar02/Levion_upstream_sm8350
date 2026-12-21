@@ -193,6 +193,9 @@ config USB_F_FS
 	select DMA_SHARED_BUFFER
 	tristate
 
+config USB_F_AUDIO_SRC
+	tristate
+
 config USB_F_UAC1
 	tristate
 
@@ -423,6 +426,15 @@ config USB_CONFIGFS_F_UAC1_LEGACY
 	  1 AudioStreaming Interface each for USB-OUT and USB-IN.
 	  This is a legacy driver and requires a real Audio codec
 	  to be present on the device.
+
+config USB_CONFIGFS_F_AUDIO_SRC
+	bool "Audio Source gadget"
+	depends on USB_CONFIGFS
+	depends on SND
+	select SND_PCM
+	select USB_F_AUDIO_SRC
+	help
+	  USB gadget Audio Source support (Android accessory audio).
 
 config USB_CONFIGFS_F_UAC2
 	bool "Audio Class 2.0"
