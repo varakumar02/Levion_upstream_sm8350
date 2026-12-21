@@ -128,12 +128,12 @@ static int fb_keventupload_test_upload(struct sk_buff *skb,
 
 
 		if ((p_test_upload->val) > OPLUS_KEVENT_MAX_UP_PALOAD_LEN) {
-			pr_err("[ERROR]:p_test_upload->val too long \n", p_test_upload->val);
+			pr_err("[ERROR]:p_test_upload->val %u too long \n", p_test_upload->val);
 			return -1;
 		}
 
 		data_len = p_test_upload->val + sizeof(struct kernel_packet_info);
-		pr_info(" data_len is %u\n", data_len);
+		pr_info(" data_len is %zu\n", data_len);
 		p_dcs_event = (struct kernel_packet_info *)kmalloc(data_len, GFP_ATOMIC);
 
 		if (NULL == p_dcs_event) {
@@ -243,13 +243,13 @@ int fb_kevent_send_to_user(struct kernel_packet_info *userinfo)
 	}
 
 	data_len = userinfo->payload_length + sizeof(struct kernel_packet_info);
-	pr_info(" data_len is %u\n", data_len);
+	pr_info(" data_len is %zu\n", data_len);
 
 	ret = genl_msg_prepare_usr_msg(FB_GUARD_CMD_GENL_UPLOAD, data_len, kevent_pid,
 			&skbuff);
 
 	if (ret) {
-		pr_err("[ERROR]:genl_msg_prepare_usr_msg err, ret is %d \n");
+		pr_err("[ERROR]:genl_msg_prepare_usr_msg err, ret is %d \n", ret);
 		return ret;
 	}
 

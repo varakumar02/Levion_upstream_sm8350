@@ -74,7 +74,7 @@ static void calc_fid(unsigned char *str)
 	t = ktime_get();
 	/* get_random_bytes(&rdm, sizeof(unsigned long)); */
 	rdm = get_random_u64();
-	snprintf(strHashSource, MAX_PAYLOAD_DATASIZE, "%lu %lu %s", rdm, t, str);
+	snprintf(strHashSource, MAX_PAYLOAD_DATASIZE, "%lu %lld %s", rdm, t, str);
 	hashid = BKDRHash(strHashSource, strlen(strHashSource));
 	memset(fid, 0 , CAUSENAME_SIZE);
 	snprintf(fid, CAUSENAME_SIZE, "%u", hashid);
@@ -219,8 +219,8 @@ static void mm_fb_kevent_upload_jobs(struct work_struct *work)
 		} else {
 			PAYLOAD("EventName@@%s$$", kevent->name);
 			PAYLOAD("CT@@%d$$", kevent->count);
-			PAYLOAD("FT@@%lu$$", ktime_to_ms(kevent->first) / 1000);
-			PAYLOAD("ET@@%lu$$", ktime_to_ms(kevent->last) / 1000);
+			PAYLOAD("FT@@%lld$$", ktime_to_ms(kevent->first) / 1000);
+			PAYLOAD("ET@@%lld$$", ktime_to_ms(kevent->last) / 1000);
 			PAYLOAD("MSG@@%s", kevent->payload ? kevent->payload : "NULL");
 		}
 
