@@ -799,6 +799,20 @@ extern "C" {
 #define DRM_FORMAT_MOD_QCOM_TILED3	fourcc_mod_code(QCOM, 3)
 
 /*
+ * Qualcomm DX, tight and tile modifiers used by the QTI display stack
+ * (also defined in the display techpack's sde_drm.h).
+ */
+#ifndef DRM_FORMAT_MOD_QCOM_DX
+#define DRM_FORMAT_MOD_QCOM_DX	fourcc_mod_code(QCOM, 0x2)
+#endif
+#ifndef DRM_FORMAT_MOD_QCOM_TIGHT
+#define DRM_FORMAT_MOD_QCOM_TIGHT	fourcc_mod_code(QCOM, 0x4)
+#endif
+#ifndef DRM_FORMAT_MOD_QCOM_TILE
+#define DRM_FORMAT_MOD_QCOM_TILE	fourcc_mod_code(QCOM, 0x8)
+#endif
+
+/*
  * Qualcomm Alternate Tiled Format
  *
  * Alternate tiled format typically only used within GMEM.
