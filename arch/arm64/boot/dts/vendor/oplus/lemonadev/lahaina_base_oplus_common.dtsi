@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Native project IDs and stable bus numbers from the restored LE2120. */
+#include <dt-bindings/gpio/gpio.h>
 #include "lemonadep-display-pinctrl.dtsi"
 #include "../../qcom/lahaina-audio.dtsi"
 #include "../../qcom/lahaina-audio-overlay.dtsi"
@@ -173,6 +174,31 @@
 
 &cam_smmu_icp {
 	qcom,iommu-faults = "stall-disable", "HUPCF", "non-fatal";
+};
+
+&soc {
+	rf_cable: oem-rf-cable {
+		compatible = "oem,rf_cable";
+		cable-gpios = <&tlmm 165 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&rf_cable_ant0>;
+		oem,rf_uevent_feature_enable;
+	};
+};
+
+&tlmm {
+	rf_cable_ant0: rf-cable-ant0-state {
+		pins = "gpio165";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
+&wlan {
+	qcom,cnss_cdev1 {
+		#cooling-cells = <2>;
+	};
 };
 
 &msm_fastrpc {

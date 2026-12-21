@@ -23,4 +23,11 @@ config OPLUS_FEATURE_SENSOR_CFG
 	  Publish the board's sensor calibration and configuration for the
 	  sensor DSP and Android HAL.
 
+config OPLUS_RF_CABLE
+	bool "Oplus RF cable detection"
+	depends on GPIOLIB && OF && PROC_FS
+	help
+	  Report the antenna cable GPIO state to the modem storage service
+	  and notify Android when the connection changes.
+
 endif
