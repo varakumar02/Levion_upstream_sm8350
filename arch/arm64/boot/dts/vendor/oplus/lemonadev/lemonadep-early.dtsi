@@ -20,6 +20,13 @@
 	};
 };
 
+&qupv3_se13_i2c {
+	/* No FM radio on this board: tlmm 50 is the up hall IC's INT. */
+	nq@64 {
+		status = "disabled";
+	};
+};
+
 &bcl_soc {
 	status = "disabled";
 };
