@@ -148,6 +148,5 @@ source "drivers/block/qti/Kconfig"
 
 source "arch/arm64/Kconfig.qti-virtualization"
 
-source "drivers/block/qti/zram/Kconfig"
 
 endmenu

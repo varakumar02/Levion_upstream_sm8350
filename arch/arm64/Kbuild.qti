@@ -67,6 +67,5 @@ obj-y += drivers/virt/qti/
 obj-y += drivers/virtio/qti/
 obj-y += kernel/qti/
 obj-y += lib/qti/
-obj-y += mm/qti/
 obj-y += net/qti/
 obj-y += sound/qti/
