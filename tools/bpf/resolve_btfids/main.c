@@ -560,6 +560,20 @@ static int load_btf(struct object *obj)
 		goto out_err;
 	}
 
+	/*
+	 * Pahole can leave equivalent recursive types in vmlinux BTF.
+	 * Deduplicate them before resolving IDs so they don't produce
+	 * ambiguous matches when relocating a module's distilled base BTF.
+	 */
+	if (!base_btf) {
+		err = btf__dedup(btf, NULL);
+		if (err) {
+			pr_err("FAILED to deduplicate vmlinux BTF: %s\n",
+			       strerror(-err));
+			goto out_err;
+		}
+	}
+
 	obj->base_btf = base_btf;
 	obj->btf = btf;
 
