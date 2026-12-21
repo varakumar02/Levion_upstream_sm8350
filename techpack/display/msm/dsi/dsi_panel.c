@@ -781,6 +781,14 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 	return ret;
 }
 
+int dsi_panel_send_sunlight_hbm(struct dsi_panel *panel, bool enabled)
+{
+	lockdep_assert_held(&panel->panel_lock);
+
+	return dsi_panel_tx_cmd_set(panel, enabled ? DSI_CMD_SET_OPLUS_HBM_ON :
+					   DSI_CMD_SET_OPLUS_HBM_OFF);
+}
+
 static int dsi_panel_pinctrl_deinit(struct dsi_panel *panel)
 {
 	int rc = 0;
@@ -5065,8 +5073,10 @@ update_power_mode:
 			DSI_WARN("[%s] failed to set AOD light mode: %d\n",
 				 panel->name, light_ret);
 	}
-	if (power_mode != SDE_MODE_DPMS_ON)
+	if (power_mode != SDE_MODE_DPMS_ON) {
+		WRITE_ONCE(panel->sunlight_hbm, false);
 		dsi_panel_arm_post_on_backlight(panel);
+	}
 exit:
 	mutex_unlock(&panel->panel_lock);
 	return rc;
@@ -5601,6 +5611,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 		panel->amb670_id2_sampled = false;
 	panel->fingerprint_hbm = false;
 	WRITE_ONCE(panel->fingerprint_hbm_release_pending, false);
+	WRITE_ONCE(panel->sunlight_hbm, false);
 	panel->power_mode = SDE_MODE_DPMS_OFF;
 
 	mutex_unlock(&panel->panel_lock);

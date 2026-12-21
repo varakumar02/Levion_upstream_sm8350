@@ -327,7 +327,9 @@ int dsi_display_set_backlight_locked(struct dsi_display *dsi_display, u32 bl_lvl
 	}
 
 	WRITE_ONCE(panel->bl_config.bl_level, bl_lvl);
-	if (panel->fingerprint_hbm)
+	if (!bl_lvl)
+		WRITE_ONCE(panel->sunlight_hbm, false);
+	if (panel->fingerprint_hbm || panel->sunlight_hbm)
 		return rc;
 
 	rc = dsi_panel_set_backlight(panel, dsi_display_scale_backlight(panel, bl_lvl));

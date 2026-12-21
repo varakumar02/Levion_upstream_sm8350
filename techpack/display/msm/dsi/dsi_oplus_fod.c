@@ -24,6 +24,8 @@
 
 #define PANEL_IOCTL_SET_AOD		_IOW('o', 0x08, unsigned int)
 #define PANEL_IOCTL_GET_AOD		_IOWR('o', 0x09, unsigned int)
+#define PANEL_IOCTL_SET_HBM		_IOW('o', 0x0f, unsigned int)
+#define PANEL_IOCTL_GET_HBM		_IOWR('o', 0x10, unsigned int)
 #define PANEL_IOCTL_SET_DIMLAYER_HBM	_IOW('o', 0x1f, unsigned int)
 #define PANEL_IOCTL_SET_FP_PRESS	_IOW('o', 0x29, unsigned int)
 #define FOD_PRESS_RETRY_MS		30
@@ -61,6 +63,53 @@ static int oplus_aod_set_light_mode(struct dsi_display *display, bool low_light)
 		goto unlock;
 
 	ret = dsi_panel_apply_aod_light_mode(panel);
+	clock_ret = dsi_display_clk_ctrl(display->dsi_clk_handle,
+					 DSI_ALL_CLKS, DSI_CLK_OFF);
+	if (!ret)
+		ret = clock_ret;
+
+unlock:
+	mutex_unlock(&panel->panel_lock);
+	return ret;
+}
+
+/* High brightness for direct sunlight. The AMB670 curve enters HBM by itself. */
+static int oplus_sunlight_set_hbm(struct dsi_display *display, bool enable)
+{
+	struct dsi_panel *panel = display->panel;
+	int ret = 0, clock_ret;
+
+	if (panel->bl_config.amb670_curve)
+		return -EOPNOTSUPP;
+
+	mutex_lock(&panel->panel_lock);
+	if (panel->sunlight_hbm == enable)
+		goto unlock;
+	if (!panel->panel_initialized || panel->power_mode != SDE_MODE_DPMS_ON ||
+	    atomic_read(&panel->esd_recovery_pending)) {
+		ret = -EAGAIN;
+		goto unlock;
+	}
+
+	/* The panel is already in HBM while a finger is on the sensor. */
+	if (panel->fingerprint_hbm) {
+		WRITE_ONCE(panel->sunlight_hbm, enable);
+		goto unlock;
+	}
+
+	ret = dsi_display_clk_ctrl(display->dsi_clk_handle,
+				   DSI_ALL_CLKS, DSI_CLK_ON);
+	if (ret)
+		goto unlock;
+
+	WRITE_ONCE(panel->sunlight_hbm, enable);
+	if (!enable)
+		ret = dsi_display_set_backlight_locked(display,
+						       panel->bl_config.bl_level);
+	if (!ret)
+		ret = dsi_panel_send_sunlight_hbm(panel, enable);
+	if (ret)
+		WRITE_ONCE(panel->sunlight_hbm, !enable);
 	clock_ret = dsi_display_clk_ctrl(display->dsi_clk_handle,
 					 DSI_ALL_CLKS, DSI_CLK_OFF);
 	if (!ret)
@@ -225,9 +274,13 @@ static int oplus_fod_set_hbm_locked(struct dsi_display *display, bool enabled)
 
 	ret = dsi_panel_set_fingerprint_hbm(panel, enabled,
 			dsi_display_scale_backlight(panel, panel->bl_config.bl_level));
-	if (!ret && !enabled && panel->power_mode == SDE_MODE_DPMS_ON)
-		ret = dsi_display_set_backlight_locked(display,
-						       panel->bl_config.bl_level);
+	if (!ret && !enabled && panel->power_mode == SDE_MODE_DPMS_ON) {
+		if (panel->sunlight_hbm)
+			ret = dsi_panel_send_sunlight_hbm(panel, true);
+		else
+			ret = dsi_display_set_backlight_locked(display,
+							       panel->bl_config.bl_level);
+	}
 	clock_ret = dsi_display_clk_ctrl(display->dsi_clk_handle,
 					 DSI_ALL_CLKS, DSI_CLK_OFF);
 	if (clock_ret)
@@ -455,9 +508,10 @@ static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long a
 	long ret = 0;
 
 	if (cmd != PANEL_IOCTL_GET_AOD && cmd != PANEL_IOCTL_SET_AOD &&
+	    cmd != PANEL_IOCTL_GET_HBM && cmd != PANEL_IOCTL_SET_HBM &&
 	    cmd != PANEL_IOCTL_SET_DIMLAYER_HBM && cmd != PANEL_IOCTL_SET_FP_PRESS)
 		return -ENOTTY;
-	if (cmd != PANEL_IOCTL_GET_AOD) {
+	if (cmd != PANEL_IOCTL_GET_AOD && cmd != PANEL_IOCTL_GET_HBM) {
 		if (get_user(enable, (unsigned int __user *)arg))
 			return -EFAULT;
 		if (enable > 1)
@@ -472,6 +526,11 @@ static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long a
 			       (unsigned int __user *)arg);
 	} else if (cmd == PANEL_IOCTL_SET_AOD) {
 		ret = oplus_aod_set_light_mode(fod_display, enable);
+	} else if (cmd == PANEL_IOCTL_GET_HBM) {
+		ret = put_user((unsigned int)READ_ONCE(fod_display->panel->sunlight_hbm),
+			       (unsigned int __user *)arg);
+	} else if (cmd == PANEL_IOCTL_SET_HBM) {
+		ret = oplus_sunlight_set_hbm(fod_display, enable);
 	} else if (cmd == PANEL_IOCTL_SET_DIMLAYER_HBM) {
 		WRITE_ONCE(fod_armed, enable);
 		if (enable) {
