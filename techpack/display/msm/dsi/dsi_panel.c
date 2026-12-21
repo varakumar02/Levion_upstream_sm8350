@@ -5017,6 +5017,10 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 		if (dsi_panel_is_type_oled(panel))
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 							"ibb", REGULATOR_MODE_NORMAL);
+		/* AMB670 AOD fingerprint HBM has already sent panel NOLP. */
+		if (panel->bl_config.amb670_curve && panel->fingerprint_hbm &&
+		    panel->fingerprint_hbm_aod)
+			goto update_power_mode;
 		command = dsi_panel_pick_amb670_pvt(panel, DSI_CMD_SET_NOLP,
 						  DSI_CMD_SET_OPLUS_NOLP_PVT);
 		break;
@@ -5031,6 +5035,7 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 		goto exit;
 	}
 
+update_power_mode:
 	panel->power_mode = power_mode;
 	if (power_mode == SDE_MODE_DPMS_ON) {
 		dsi_panel_queue_adfr_vsync_restore(panel);
