@@ -62,7 +62,14 @@ bool premature_ext_disabled;
 bool cluster_bias_disabled;
 bool bias_disabled;
 bool prediction_disabled;
-bool sleep_disabled = true;
+bool sleep_disabled;
+
+#ifndef MODULE
+/* Keep the boot parameter and sysfs path used by older Qualcomm ROMs. */
+#undef MODULE_PARAM_PREFIX
+#define MODULE_PARAM_PREFIX "lpm_levels."
+#endif
+module_param_named(sleep_disabled, sleep_disabled, bool, 0644);
 
 static bool suspend_in_progress;
 static bool traces_registered;
