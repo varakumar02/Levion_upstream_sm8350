@@ -31,6 +31,7 @@
 #include <linux/tick.h>
 #include <linux/units.h>
 #include <trace/events/power.h>
+#include <linux/cpufreq_bouncing/cpufreq_bouncing.h>
 #include <trace/hooks/cpufreq.h>
 
 static LIST_HEAD(cpufreq_policy_list);
@@ -572,6 +573,7 @@ static unsigned int __resolve_freq(struct cpufreq_policy *policy,
 unsigned int cpufreq_driver_resolve_freq(struct cpufreq_policy *policy,
 					 unsigned int target_freq)
 {
+	target_freq = cb_cap(policy, target_freq);
 	policy->cached_target_freq = __resolve_freq(policy, target_freq,
 						    CPUFREQ_RELATION_LE,
 						    &policy->cached_resolved_idx);

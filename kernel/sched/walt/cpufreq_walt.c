@@ -12,6 +12,7 @@
 
 #include <linux/kthread.h>
 #include <trace/events/power.h>
+#include <linux/cpufreq_bouncing/cpufreq_bouncing.h>
 
 #include "walt.h"
 #include "trace.h"
@@ -491,6 +492,10 @@ static void waltgov_update_freq(struct waltgov_callback *cb, u64 time,
 	wg_cpu->util = waltgov_get_util(wg_cpu);
 	wg_cpu->flags = flags;
 	raw_spin_lock(&wg_policy->update_lock);
+
+	if (!(flags & WALT_CPUFREQ_CONTINUE) &&
+	    cb_update(wg_policy->policy, time))
+		wg_policy->need_freq_update = true;
 
 	if (wg_policy->max != wg_cpu->max) {
 		wg_policy->max = wg_cpu->max;
