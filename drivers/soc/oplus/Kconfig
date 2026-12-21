@@ -24,6 +24,13 @@ config OPLUS_FEATURE_SENSOR_CFG
 	  Publish the board's sensor calibration and configuration for the
 	  sensor DSP and Android HAL.
 
+config OPLUS_PAD_ALS_INFO
+	bool "OPLUS pad ALS calibration info"
+	depends on OPLUS_FEATURE_SENSOR_CFG
+	help
+	  Ambient light sensor calibration info of the OPLUS tablets.
+	  Not used by the OnePlus 9 series.
+
 config OPLUS_SENSOR_FB_QC
 	tristate "OPLUS sensor feedback for Qualcomm"
 	depends on OPLUS_FEATURE_SENSOR_CFG
