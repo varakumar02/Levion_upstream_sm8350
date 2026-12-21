@@ -23,6 +23,7 @@
 #include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/of_gpio.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/platform_device.h>
 #include <linux/regulator/consumer.h>
 #include <linux/pm_wakeup.h>
@@ -619,7 +620,7 @@ static inline int anc_probe(anc_device_t *pdev)
     platform_set_drvdata(pdev, dev_data);
 
     // Create device class
-    dev_data->dev_class = class_create(THIS_MODULE, ANC_DEVICE_NAME);
+    dev_data->dev_class = class_create(ANC_DEVICE_NAME);
     if (IS_ERR(dev_data->dev_class)) {
         dev_err(dev, "%s: Failed to create class\n", __func__);
         rc = PTR_ERR(dev_data->dev_class);
@@ -710,7 +711,7 @@ free_dev_data:
     return rc;
 }
 
-static inline int anc_remove(anc_device_t *pdev)
+static inline void anc_remove(anc_device_t *pdev)
 {
     struct anc_data *data = platform_get_drvdata(pdev);
 
@@ -724,7 +725,6 @@ static inline int anc_remove(anc_device_t *pdev)
     device_destroy(data->dev_class, data->dev_num);
     unregister_chrdev_region(data->dev_num, 1);
     class_destroy(data->dev_class);
-    return 0;
 }
 
 static struct of_device_id anc_of_match[] = {
