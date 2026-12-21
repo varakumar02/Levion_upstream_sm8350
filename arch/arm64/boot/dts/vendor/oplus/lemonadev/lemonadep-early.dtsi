@@ -17,6 +17,12 @@
 	status = "disabled";
 };
 
+&thermal_zones {
+	socd {
+		status = "disabled";
+	};
+};
+
 &ufsphy_mem {
 	compatible = "qcom,ufs-phy-qmp-v4-lahaina";
 	vdda-phy-supply = <&pm8350_l5>;
