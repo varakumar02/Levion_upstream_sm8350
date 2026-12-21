@@ -3038,7 +3038,11 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 	if (!utils->read_string(utils->data, "oplus,mdss-dsi-vendor-name",
 				&vendor)) {
 		panel->bl_config.amb670_curve = !strcmp(vendor, "AMB670YF01");
-		/* Both OnePlus 9 series panels hold HBM and dim for a whole fingerprint session. */
+		/*
+		 * Both OnePlus 9 series panels tie HBM to the kernel dim layer. AMB670 keeps
+		 * them for a whole fingerprint session, AMB655X only while a finger is down:
+		 * it shifts to purple under a long HBM and dim combination.
+		 */
 		panel->bl_config.fod_session = panel->bl_config.amb670_curve ||
 			!strcmp(vendor, "AMB655X");
 	}
