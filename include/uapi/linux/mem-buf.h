@@ -250,8 +250,9 @@ struct mem_buf_get_memparcel_hdl_ioctl_arg {
 					      struct mem_buf_get_memparcel_hdl_ioctl_arg)
 
 /*
- * Names used by the Android display HAL written for 5.4. This driver lends and
- * retrieves memory instead, so these two requests return -ENOTTY.
+ * The 5.4 export and import requests, still used by the SM8350 display HAL.
+ * Export lends a dma-buf and returns an fd that owns the loan; import
+ * retrieves memory lent by the primary VM.
  */
 struct mem_buf_export_ioctl_arg {
 	__u32 dma_buf_fd;
