@@ -99,16 +99,6 @@ static void msm_parse_mode_priv_info(const struct msm_display_mode *msm_mode,
 void dsi_convert_to_drm_mode(const struct dsi_display_mode *dsi_mode,
 				struct drm_display_mode *drm_mode)
 {
-	char *panel_caps = "vid";
-
-	if ((dsi_mode->panel_mode_caps & DSI_OP_VIDEO_MODE) &&
-		(dsi_mode->panel_mode_caps & DSI_OP_CMD_MODE))
-		panel_caps = "vid_cmd";
-	else if (dsi_mode->panel_mode_caps & DSI_OP_VIDEO_MODE)
-		panel_caps = "vid";
-	else if (dsi_mode->panel_mode_caps & DSI_OP_CMD_MODE)
-		panel_caps = "cmd";
-
 	memset(drm_mode, 0, sizeof(*drm_mode));
 
 	drm_mode->hdisplay = dsi_mode->timing.h_active;
@@ -133,6 +123,12 @@ void dsi_convert_to_drm_mode(const struct dsi_display_mode *dsi_mode,
 		drm_mode->flags |= DRM_MODE_FLAG_PHSYNC;
 	if (dsi_mode->timing.v_sync_polarity)
 		drm_mode->flags |= DRM_MODE_FLAG_PVSYNC;
+
+	/* Older composers discover doze support through the command-mode flag. */
+	if (dsi_mode->panel_mode_caps == DSI_OP_CMD_MODE)
+		drm_mode->flags |= DRM_MODE_FLAG_LEGACY_DSI_CMD;
+	else if (dsi_mode->panel_mode_caps == DSI_OP_VIDEO_MODE)
+		drm_mode->flags |= DRM_MODE_FLAG_LEGACY_DSI_VIDEO;
 
 	drm_mode_set_name(drm_mode);
 }
