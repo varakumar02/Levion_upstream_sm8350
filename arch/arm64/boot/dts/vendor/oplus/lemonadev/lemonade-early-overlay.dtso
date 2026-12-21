@@ -26,6 +26,24 @@
 	LEMONADE_BOARD_PROPERTIES
 };
 
+&rf_cable {
+	cable-gpios = <&tlmm 165 GPIO_ACTIVE_HIGH>,
+		      <&tlmm 27 GPIO_ACTIVE_HIGH>,
+		      <&tlmm 92 GPIO_ACTIVE_HIGH>,
+		      <&tlmm 44 GPIO_ACTIVE_HIGH>,
+		      <&tlmm 155 GPIO_ACTIVE_HIGH>;
+	pinctrl-0 = <&rf_cable_ant0>, <&rf_cable_extra_pins>;
+};
+
+&tlmm {
+	rf_cable_extra_pins: rf-cable-extra-state {
+		pins = "gpio27", "gpio92", "gpio44", "gpio155";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
 &sde_dsi {
 	qcom,dsi-default-panel = <&dsi_samsung_amb655x_dsc_cmd>;
 };
