@@ -93,7 +93,7 @@ setup_clang() {
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-varakumar02}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-levion}"
 
-kmake() { make -C "${KDIR}" O="${OUT}" ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- -j"${JOBS}" "$@"; }
+kmake() { make -C "${KDIR}" O="${OUT}" ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CLANG_AUTOFDO_PROFILE="${KDIR}/gki/aarch64/afdo/kernel.afdo" -j"${JOBS}" "$@"; }
 
 configure() {
     # Reload the defconfig only when it changed, so dirty builds stay dirty
