@@ -50,3 +50,9 @@ config SCSI_UFS_HWMON
 	  a hardware monitoring device will be created for the UFS device.
 
 	  If unsure, say N.
+
+config OPLUS_FEATURE_PADL_STATISTICS
+	bool "OPLUS UniPro PA/DL error statistics"
+	help
+	  Counts UFS link (UniPro PA, DL, NL, TL, DME) and fatal errors and
+	  shows them in /proc/ufs_signalShow, as on the 5.4 kernel.
