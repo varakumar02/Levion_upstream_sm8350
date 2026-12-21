@@ -1,0 +1,5 @@
+config OPLUS_FEATURE_UFS_DRIVER
+	tristate "OPLUS UFS common driver"
+	depends on OPLUS_FEATURE_UFS && OPLUS_DEVICE_IFNO
+	help
+	  Publishes the UFS part and firmware version in /proc/devinfo.
