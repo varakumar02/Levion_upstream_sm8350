@@ -913,9 +913,11 @@ static int qcom_spss_probe(struct platform_device *pdev)
 
 	spss->qmp = qmp_get(spss->dev);
 	if (IS_ERR(spss->qmp)) {
-		if (PTR_ERR(spss->qmp) != -ENODEV)
-			return dev_err_probe(&pdev->dev, PTR_ERR(spss->qmp),
-					     "failed to acquire load state\n");
+		if (PTR_ERR(spss->qmp) != -ENODEV) {
+			ret = dev_err_probe(&pdev->dev, PTR_ERR(spss->qmp),
+					    "failed to acquire load state\n");
+			goto deinit_wakeup_source;
+		}
 		spss->qmp = NULL;
 	}
 
