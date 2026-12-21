@@ -15,6 +15,7 @@
 #include <linux/mutex.h>
 #include <linux/interrupt.h>
 #include <linux/slab.h>
+#include <linux/workqueue.h>
 #include <linux/of.h>
 #include <linux/of_fdt.h>
 #include <linux/of_address.h>
@@ -109,20 +110,13 @@ static ssize_t store_##name(struct kobject *kobj,			\
 	return count;							\
 }									\
 
-static ssize_t store_boost_freq(struct kobject *kobj,
-			struct attribute *attr, const char *buf,
-			size_t count)
+static int set_boost_freq(struct dcvs_hw *hw, unsigned int val)
 {
 	int ret;
-	unsigned int val;
-	struct dcvs_hw *hw = to_dcvs_hw(kobj);
 	struct dcvs_path *path;
 	struct dcvs_voter *voter;
 	struct dcvs_freq new_freq;
 
-	ret = kstrtouint(buf, 10, &val);
-	if (ret < 0)
-		return ret;
 	if (val > hw->hw_max_freq)
 		return -EINVAL;
 	/* boost_freq only supported on hw with slow path */
@@ -152,7 +146,22 @@ static ssize_t store_boost_freq(struct kobject *kobj,
 	trace_qcom_dcvs_boost(hw->type, path->type, hw->boost_freq,
 				new_freq.ib, new_freq.ab);
 
-	return count;
+	return 0;
+}
+
+static ssize_t store_boost_freq(struct kobject *kobj,
+			struct attribute *attr, const char *buf,
+			size_t count)
+{
+	int ret;
+	unsigned int val;
+
+	ret = kstrtouint(buf, 10, &val);
+	if (ret < 0)
+		return ret;
+	ret = set_boost_freq(to_dcvs_hw(kobj), val);
+
+	return ret ? ret : count;
 }
 
 static ssize_t show_cur_freq(struct kobject *kobj,
@@ -593,6 +602,24 @@ struct device_node *qcom_dcvs_get_ddr_child_node(
 }
 EXPORT_SYMBOL_GPL(qcom_dcvs_get_ddr_child_node);
 
+#define BOOT_BOOST_MS	(60 * MSEC_PER_SEC)
+
+/* The 5.4 ROM never lowers boost_freq, so end the boot boost here */
+static void dcvs_boot_boost_end(struct work_struct *work)
+{
+	struct dcvs_hw *hw;
+	int i;
+
+	for (i = 0; i < NUM_DCVS_HW_TYPES; i++) {
+		hw = dcvs_data->hw_devs[i];
+		/* leave it alone if userspace already changed it */
+		if (hw && hw->dcvs_paths[DCVS_SLOW_PATH] &&
+		    hw->boost_freq == hw->hw_max_freq)
+			set_boost_freq(hw, hw->hw_min_freq);
+	}
+}
+static DECLARE_DELAYED_WORK(boot_boost_work, dcvs_boot_boost_end);
+
 static bool qcom_dcvs_hw_and_paths_inited(void)
 {
 	int i;
@@ -849,8 +876,11 @@ static int qcom_dcvs_path_probe(struct platform_device *pdev)
 	hw->dcvs_paths[path_type] = path;
 	hw->num_inited_paths++;
 
-	if (qcom_dcvs_hw_and_paths_inited())
+	if (qcom_dcvs_hw_and_paths_inited()) {
 		dcvs_data->inited = true;
+		schedule_delayed_work(&boot_boost_work,
+				      msecs_to_jiffies(BOOT_BOOST_MS));
+	}
 
 	return ret;
 }
