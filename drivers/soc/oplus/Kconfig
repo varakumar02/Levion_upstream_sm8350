@@ -24,6 +24,13 @@ config OPLUS_FEATURE_SENSOR_CFG
 	  Publish the board's sensor calibration and configuration for the
 	  sensor DSP and Android HAL.
 
+config OPLUS_SENSOR_FB_QC
+	tristate "OPLUS sensor feedback for Qualcomm"
+	depends on OPLUS_FEATURE_SENSOR_CFG
+	help
+	  Reports sensor DSP events (drops, errors, calibration) to the
+	  OPLUS feedback service.
+
 config OPLUS_RF_CABLE
 	bool "Oplus RF cable detection"
 	depends on GPIOLIB && OF && PROC_FS
