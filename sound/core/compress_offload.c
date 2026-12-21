@@ -585,6 +585,25 @@ params:
 	return 0;
 }
 
+static bool snd_compress_codec_valid(struct snd_compr_stream *stream, u32 codec)
+{
+	struct snd_compr_caps caps = {};
+	u32 i;
+
+	if (codec <= SND_AUDIOCODEC_MAX)
+		return codec != 0;
+
+	/* Vendor codec IDs are valid only when advertised by the driver. */
+	if (!stream->ops->get_caps || stream->ops->get_caps(stream, &caps))
+		return false;
+
+	for (i = 0; i < caps.num_codecs && i < ARRAY_SIZE(caps.codecs); i++)
+		if (codec == caps.codecs[i])
+			return true;
+
+	return false;
+}
+
 static int
 snd_compress_check_input(struct snd_compr_stream *stream, struct snd_compr_params *params)
 {
@@ -604,7 +623,7 @@ snd_compress_check_input(struct snd_compr_stream *stream, struct snd_compr_param
 		return -EINVAL;
 
 	/* now codec parameters */
-	if (params->codec.id == 0 || params->codec.id > SND_AUDIOCODEC_MAX)
+	if (!snd_compress_codec_valid(stream, params->codec.id))
 		return -EINVAL;
 
 	if (params->codec.ch_in == 0 || params->codec.ch_out == 0)
