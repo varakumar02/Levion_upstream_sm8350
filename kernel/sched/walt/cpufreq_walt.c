@@ -1121,6 +1121,11 @@ static int waltgov_init(struct cpufreq_policy *policy)
 	if (ret)
 		goto fail;
 
+	/* The 5.4 ROM tunes policyN/schedutil/, let it reach this governor */
+	if (have_governor_per_policy() &&
+	    sysfs_create_link(&policy->kobj, &tunables->attr_set.kobj, "schedutil"))
+		pr_warn("cpu%u: no schedutil alias\n", policy->cpu);
+
 	return 0;
 
 fail:
@@ -1143,6 +1148,9 @@ static void waltgov_exit(struct cpufreq_policy *policy)
 	struct waltgov_policy *wg_policy = policy->governor_data;
 	struct waltgov_tunables *tunables = wg_policy->tunables;
 	unsigned int count;
+
+	if (have_governor_per_policy())
+		sysfs_remove_link(&policy->kobj, "schedutil");
 
 	count = gov_attr_set_put(&tunables->attr_set, &wg_policy->tunables_hook);
 	policy->governor_data = NULL;
@@ -1255,5 +1263,11 @@ static struct cpufreq_governor walt_gov = {
 
 int waltgov_register(void)
 {
-	return cpufreq_register_governor(&walt_gov);
+	int ret = cpufreq_register_governor(&walt_gov);
+
+	/* schedutil cannot see the WALT load, so WALT needs its own governor */
+	if (!ret)
+		cpufreq_use_governor(&walt_gov);
+
+	return ret;
 }

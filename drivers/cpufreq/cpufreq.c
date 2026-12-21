@@ -3087,6 +3087,44 @@ void cpufreq_unregister_driver(struct cpufreq_driver *driver)
 }
 EXPORT_SYMBOL_GPL(cpufreq_unregister_driver);
 
+/**
+ * cpufreq_use_governor - Make @governor the default and switch to it.
+ * @governor: registered governor that was not available yet when the policies
+ *	      were created.
+ *
+ * Only policies that still run the old default governor are switched.
+ */
+void cpufreq_use_governor(struct cpufreq_governor *governor)
+{
+	struct cpufreq_policy *policy;
+	char old[CPUFREQ_NAME_LEN];
+	unsigned int cpu;
+
+	if (!has_target() || !try_module_get(governor->owner))
+		return;
+
+	strscpy(old, default_governor, CPUFREQ_NAME_LEN);
+	strscpy(default_governor, governor->name, CPUFREQ_NAME_LEN);
+
+	cpus_read_lock();
+	for_each_online_cpu(cpu) {
+		policy = cpufreq_cpu_get(cpu);
+		if (!policy)
+			continue;
+
+		down_write(&policy->rwsem);
+		if (!policy_is_inactive(policy) && policy->governor &&
+		    !strncasecmp(old, policy->governor->name, CPUFREQ_NAME_LEN) &&
+		    cpufreq_set_policy(policy, governor, CPUFREQ_POLICY_UNKNOWN))
+			pr_err("cpu%u: cannot switch to %s\n", cpu, governor->name);
+		up_write(&policy->rwsem);
+		cpufreq_cpu_put(policy);
+	}
+	cpus_read_unlock();
+	module_put(governor->owner);
+}
+EXPORT_SYMBOL_GPL(cpufreq_use_governor);
+
 static int __init cpufreq_core_init(void)
 {
 	struct cpufreq_governor *gov = cpufreq_default_governor();
