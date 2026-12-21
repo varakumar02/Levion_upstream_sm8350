@@ -30,6 +30,12 @@ config MQ_IOSCHED_DEFAULT_ADIOS
 	help
 	  Enable the ADIOS I/O scheduler as the default scheduler for MQ I/O.
 
+config MQ_IOSCHED_SSG
+	tristate "Samsung Generic I/O scheduler"
+	help
+	  Deadline based I/O scheduler that limits how much of the queue one
+	  app and background writes can take.
+
 config IOSCHED_BFQ
 	tristate "BFQ I/O scheduler"
 	select BLK_ICQ
