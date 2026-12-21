@@ -581,6 +581,12 @@ KBUILD_CFLAGS += -fno-PIE
 KBUILD_CFLAGS += -fno-strict-aliasing
 
 KBUILD_CPPFLAGS := -D__KERNEL__
+
+# OPLUS feature macros, as on the 5.4 kernel (OPLUS_ARCH_EXTENDS,
+# OPLUS_FEATURE_CAMERA_COMMON, OPLUS_FEATURE_WIFI_MAC, ...)
+KBUILD_CFLAGS +=   -DOPLUS_FEATURE_POWER_EFFICIENCY
+KBUILD_CPPFLAGS += -DOPLUS_FEATURE_POWER_EFFICIENCY
+-include $(srctree)/OplusKernelEnvConfig.mk
 KBUILD_RUSTFLAGS := $(rust_common_flags) \
 		    -Cpanic=abort -Cembed-bitcode=n -Clto=n \
 		    -Cforce-unwind-tables=n -Ccodegen-units=1 \
