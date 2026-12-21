@@ -7058,6 +7058,9 @@ static irqreturn_t ufshcd_update_uic_error(struct ufs_hba *hba)
 	reg = ufshcd_readl(hba, REG_UIC_ERROR_CODE_PHY_ADAPTER_LAYER);
 	if ((reg & UIC_PHY_ADAPTER_LAYER_ERROR) &&
 	    (reg & UIC_PHY_ADAPTER_LAYER_ERROR_CODE_MASK)) {
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+		recordUniproErr(&hba->signalCtrl, reg, UNIPRO_ERR_PA);
+#endif
 		ufshcd_update_evt_hist(hba, UFS_EVT_PA_ERR, reg);
 		/*
 		 * To know whether this error is fatal or not, DB timeout
@@ -7088,6 +7091,9 @@ static irqreturn_t ufshcd_update_uic_error(struct ufs_hba *hba)
 	reg = ufshcd_readl(hba, REG_UIC_ERROR_CODE_DATA_LINK_LAYER);
 	if ((reg & UIC_DATA_LINK_LAYER_ERROR) &&
 	    (reg & UIC_DATA_LINK_LAYER_ERROR_CODE_MASK)) {
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+		recordUniproErr(&hba->signalCtrl, reg, UNIPRO_ERR_DL);
+#endif
 		ufshcd_update_evt_hist(hba, UFS_EVT_DL_ERR, reg);
 
 		if (reg & UIC_DATA_LINK_LAYER_ERROR_PA_INIT)
@@ -7107,6 +7113,9 @@ static irqreturn_t ufshcd_update_uic_error(struct ufs_hba *hba)
 	reg = ufshcd_readl(hba, REG_UIC_ERROR_CODE_NETWORK_LAYER);
 	if ((reg & UIC_NETWORK_LAYER_ERROR) &&
 	    (reg & UIC_NETWORK_LAYER_ERROR_CODE_MASK)) {
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+		recordUniproErr(&hba->signalCtrl, reg, UNIPRO_ERR_NL);
+#endif
 		ufshcd_update_evt_hist(hba, UFS_EVT_NL_ERR, reg);
 		hba->uic_error |= UFSHCD_UIC_NL_ERROR;
 		retval |= IRQ_HANDLED;
@@ -7115,6 +7124,9 @@ static irqreturn_t ufshcd_update_uic_error(struct ufs_hba *hba)
 	reg = ufshcd_readl(hba, REG_UIC_ERROR_CODE_TRANSPORT_LAYER);
 	if ((reg & UIC_TRANSPORT_LAYER_ERROR) &&
 	    (reg & UIC_TRANSPORT_LAYER_ERROR_CODE_MASK)) {
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+		recordUniproErr(&hba->signalCtrl, reg, UNIPRO_ERR_TL);
+#endif
 		ufshcd_update_evt_hist(hba, UFS_EVT_TL_ERR, reg);
 		hba->uic_error |= UFSHCD_UIC_TL_ERROR;
 		retval |= IRQ_HANDLED;
@@ -7123,6 +7135,9 @@ static irqreturn_t ufshcd_update_uic_error(struct ufs_hba *hba)
 	reg = ufshcd_readl(hba, REG_UIC_ERROR_CODE_DME);
 	if ((reg & UIC_DME_ERROR) &&
 	    (reg & UIC_DME_ERROR_CODE_MASK)) {
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+		recordUniproErr(&hba->signalCtrl, reg, UNIPRO_ERR_DME);
+#endif
 		ufshcd_update_evt_hist(hba, UFS_EVT_DME_ERR, reg);
 		hba->uic_error |= UFSHCD_UIC_DME_ERROR;
 		retval |= IRQ_HANDLED;
@@ -7153,6 +7168,9 @@ static irqreturn_t ufshcd_check_errors(struct ufs_hba *hba, u32 intr_status)
 	if (hba->errors & INT_FATAL_ERRORS) {
 		ufshcd_update_evt_hist(hba, UFS_EVT_FATAL_ERR,
 				       hba->errors);
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+		recordUniproErr(&hba->signalCtrl, hba->errors, UNIPRO_ERR_FATAL);
+#endif
 		queue_eh_work = true;
 	}
 
@@ -7416,6 +7434,9 @@ static int __ufshcd_issue_tm_cmd(struct ufs_hba *hba,
 	ufshcd_vops_setup_task_mgmt(hba, task_tag, tm_function);
 
 	__set_bit(task_tag, &hba->outstanding_tasks);
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+	recordRequestCnt(&hba->signalCtrl);
+#endif
 
 	spin_unlock_irqrestore(host->host_lock, flags);
 
@@ -10658,6 +10679,9 @@ void ufshcd_remove(struct ufs_hba *hba)
 		ufshcd_rpm_get_sync(hba);
 	ufs_hwmon_remove(hba);
 	ufs_bsg_remove(hba);
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+	remove_signal_quality_proc(&hba->signalCtrl);
+#endif
 	ufs_sysfs_remove_nodes(hba->dev);
 	cancel_delayed_work_sync(&hba->ufs_rtc_update_work);
 	blk_mq_destroy_queue(hba->tmf_queue);
@@ -11042,6 +11066,9 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
 	 */
 	ufshcd_set_ufs_dev_active(hba);
 
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+	create_signal_quality_proc(&hba->signalCtrl);
+#endif
 	async_schedule(ufshcd_async_scan, hba);
 
 	device_enable_async_suspend(dev);

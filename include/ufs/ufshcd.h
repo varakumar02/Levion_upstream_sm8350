@@ -12,6 +12,9 @@
 #ifndef _UFSHCD_H
 #define _UFSHCD_H
 
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+#include <ufs/ufs_signal_quality.h>
+#endif
 #include <linux/bitfield.h>
 #include <linux/blk-crypto-profile.h>
 #include <linux/blk-mq.h>
@@ -1002,6 +1005,9 @@ enum ufshcd_mcq_opr {
  * device level exception event.
  */
 struct ufs_hba {
+#ifdef CONFIG_OPLUS_FEATURE_PADL_STATISTICS
+	struct unipro_signal_quality_ctrl signalCtrl;
+#endif
 	void __iomem *mmio_base;
 
 	/* Virtual memory reference */
