@@ -5010,6 +5010,16 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 	switch (power_mode) {
 	case SDE_MODE_DPMS_LP1:
 	case SDE_MODE_DPMS_LP2:
+		/*
+		 * AOD fingerprint HBM has already taken the AMB670 out of
+		 * idle mode. A compositor doze update must not send LP1
+		 * again while that HBM session owns the panel.
+		 */
+		if (dozing && panel->bl_config.amb670_curve &&
+		    panel->fingerprint_hbm && panel->fingerprint_hbm_aod) {
+			panel->power_mode = power_mode;
+			goto exit;
+		}
 		if ((power_mode == SDE_MODE_DPMS_LP1 || !dozing) &&
 		    dsi_panel_has_adfr_vsync_mux(panel))
 			dsi_panel_set_adfr_vsync(panel, true);
@@ -5610,6 +5620,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	if (!panel->amb670_id2)
 		panel->amb670_id2_sampled = false;
 	panel->fingerprint_hbm = false;
+	panel->fingerprint_hbm_aod = false;
 	WRITE_ONCE(panel->fingerprint_hbm_release_pending, false);
 	WRITE_ONCE(panel->sunlight_hbm, false);
 	panel->power_mode = SDE_MODE_DPMS_OFF;
