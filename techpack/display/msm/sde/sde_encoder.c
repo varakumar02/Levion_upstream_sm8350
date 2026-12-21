@@ -5320,10 +5320,12 @@ end:
 	return ret;
 }
 
-static void sde_encoder_start_fod_session(struct sde_encoder_virt *sde_enc)
+static void sde_encoder_start_fod_session(struct sde_encoder_virt *sde_enc,
+		bool before_kickoff)
 {
 	struct sde_encoder_phys *master = sde_enc->cur_master;
 	struct dsi_display *display;
+	bool amb670_cmd_mode;
 
 	if (!master || !master->connector ||
 	    master->connector->connector_type != DRM_MODE_CONNECTOR_DSI ||
@@ -5332,11 +5334,20 @@ static void sde_encoder_start_fod_session(struct sde_encoder_virt *sde_enc)
 		return;
 
 	display = to_sde_connector(master->connector)->display;
-	if (!oplus_fod_hbm_pending(display))
+	if (!display || !display->panel)
 		return;
 
-	/* Apply global HBM once the first frame with the dim layer is at the panel. */
-	if (!sde_encoder_wait_for_event(&sde_enc->base, MSM_ENC_TX_COMPLETE))
+	amb670_cmd_mode = display->panel->bl_config.amb670_curve &&
+			  display->config.panel_mode == DSI_OP_CMD_MODE;
+	if (before_kickoff != amb670_cmd_mode || !oplus_fod_hbm_pending(display))
+		return;
+
+	/*
+	 * AMB670 prepares fingerprint HBM at frame kickoff. Waiting for
+	 * TX_COMPLETE would first scan out the dim layer at normal panel gain.
+	 */
+	if (amb670_cmd_mode ||
+	    !sde_encoder_wait_for_event(&sde_enc->base, MSM_ENC_TX_COMPLETE))
 		oplus_fod_start_session(display);
 }
 
@@ -5385,8 +5396,9 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 	iris_sde_encoder_kickoff(sde_enc->num_phys_encs, sde_enc->cur_master);
 #endif
 	/* All phys encs are ready to go, trigger the kickoff */
+	sde_encoder_start_fod_session(sde_enc, true);
 	_sde_encoder_kickoff_phys(sde_enc, config_changed);
-	sde_encoder_start_fod_session(sde_enc);
+	sde_encoder_start_fod_session(sde_enc, false);
 
 	/* allow phys encs to handle any post-kickoff business */
 	for (i = 0; i < sde_enc->num_phys_encs; i++) {
