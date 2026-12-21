@@ -12,7 +12,7 @@
 #include <video/mipi_display.h>
 #include <drm/drm_property.h>
 
-#include "dsi_panel.h"
+#include "dsi_display.h"
 #include "dsi_panel_amb670.h"
 #if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
 #include "iris/dsi_iris5_api.h"
@@ -696,6 +696,7 @@ static enum dsi_cmd_set_type dsi_panel_pick_amb670_pvt(struct dsi_panel *panel,
 int dsi_panel_apply_aod_light_mode(struct dsi_panel *panel)
 {
 	enum dsi_cmd_set_type command;
+	int rc;
 
 	lockdep_assert_held(&panel->panel_lock);
 	if (!panel->panel_initialized || panel->fingerprint_hbm ||
@@ -706,7 +707,12 @@ int dsi_panel_apply_aod_light_mode(struct dsi_panel *panel)
 
 	command = panel->aod_low_light ? DSI_CMD_SET_OPLUS_AOD_LOW_LIGHT :
 					DSI_CMD_SET_OPLUS_AOD_HIGH_LIGHT;
-	return dsi_panel_tx_cmd_set(panel, command);
+	rc = dsi_panel_tx_cmd_set(panel, command);
+	if (rc || !panel->bl_config.amb670_curve)
+		return rc;
+
+	return dsi_panel_set_backlight(panel,
+			dsi_display_scale_backlight(panel, panel->bl_config.bl_level));
 }
 
 int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 level)
@@ -847,6 +853,33 @@ static int dsi_panel_wled_register(struct dsi_panel *panel,
 	return 0;
 }
 
+static u32 dsi_panel_amb670_aod_brightness(u32 level)
+{
+	/* Low-light brightness curve from Sakura 5.4, in panel DBV units. */
+	static const struct {
+		u32 level;
+		u32 dbv;
+	} points[] = {
+		{ 10, 1 }, { 40, 9 }, { 90, 30 }, { 120, 40 },
+	};
+	unsigned int i;
+
+	if (!level)
+		return 0;
+	if (level <= points[0].level)
+		return points[0].dbv;
+
+	for (i = 1; i < ARRAY_SIZE(points); i++) {
+		if (level <= points[i].level)
+			return points[i - 1].dbv +
+				(level - points[i - 1].level) *
+				(points[i].dbv - points[i - 1].dbv) /
+				(points[i].level - points[i - 1].level);
+	}
+
+	return points[ARRAY_SIZE(points) - 1].dbv;
+}
+
 static int dsi_panel_update_backlight(struct dsi_panel *panel,
 	u32 bl_lvl)
 {
@@ -886,6 +919,10 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 		rc = dsi_panel_amb670_hbm_delay(panel, false);
 		if (rc)
 			return rc;
+	} else if (panel->bl_config.amb670_curve && panel->aod_low_light &&
+		   (panel->power_mode == SDE_MODE_DPMS_LP1 ||
+		    panel->power_mode == SDE_MODE_DPMS_LP2)) {
+		bl_lvl = dsi_panel_amb670_aod_brightness(bl_lvl);
 	}
 
 	if (unlikely(panel->bl_config.lp_mode)) {
@@ -4939,6 +4976,7 @@ void dsi_panel_restore_adfr_vsync(struct dsi_panel *panel)
 
 int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 {
+	const struct dsi_display_mode *mode;
 	enum dsi_cmd_set_type command;
 	bool dozing;
 	int rc = 0;
@@ -4950,24 +4988,26 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 	if (!panel->panel_initialized)
 		goto exit;
 
+	mode = panel->cur_mode;
 	dozing = panel->power_mode == SDE_MODE_DPMS_LP1 ||
 		 panel->power_mode == SDE_MODE_DPMS_LP2;
 	switch (power_mode) {
 	case SDE_MODE_DPMS_LP1:
-		if (dsi_panel_has_adfr_vsync_mux(panel))
+	case SDE_MODE_DPMS_LP2:
+		if ((power_mode == SDE_MODE_DPMS_LP1 || !dozing) &&
+		    dsi_panel_has_adfr_vsync_mux(panel))
 			dsi_panel_set_adfr_vsync(panel, true);
 		/* The PMIC changes LAB and IBB together. */
-		if (dsi_panel_is_type_oled(panel) &&
-		    panel->power_mode != SDE_MODE_DPMS_LP2)
+		if (!dozing && dsi_panel_is_type_oled(panel))
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 							"ibb", REGULATOR_MODE_IDLE);
-		command = dsi_panel_pick_amb670_pvt(panel, DSI_CMD_SET_LP1,
-						  DSI_CMD_SET_OPLUS_LP1_PVT);
-		break;
-	case SDE_MODE_DPMS_LP2:
-		if (!dozing && dsi_panel_has_adfr_vsync_mux(panel))
-			dsi_panel_set_adfr_vsync(panel, true);
 		command = DSI_CMD_SET_LP2;
+		/* AMB670 timings without LP2 commands enter panel AOD via LP1. */
+		if (power_mode == SDE_MODE_DPMS_LP1 ||
+		    (!dozing && panel->bl_config.amb670_curve && mode &&
+		     mode->priv_info && !mode->priv_info->cmd_sets[command].count))
+			command = dsi_panel_pick_amb670_pvt(panel, DSI_CMD_SET_LP1,
+							  DSI_CMD_SET_OPLUS_LP1_PVT);
 		break;
 	case SDE_MODE_DPMS_ON:
 		if (!dozing) {
@@ -4992,13 +5032,22 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 	}
 
 	panel->power_mode = power_mode;
-	if (power_mode == SDE_MODE_DPMS_ON)
+	if (power_mode == SDE_MODE_DPMS_ON) {
 		dsi_panel_queue_adfr_vsync_restore(panel);
-	if (power_mode == SDE_MODE_DPMS_LP1) {
-		int light_ret = dsi_panel_apply_aod_light_mode(panel);
+		if (panel->bl_config.amb670_curve && !panel->fingerprint_hbm) {
+			int bl_ret = dsi_panel_set_backlight(panel,
+				dsi_display_scale_backlight(panel, panel->bl_config.bl_level));
+
+			if (bl_ret)
+				DSI_WARN("[%s] failed to restore display brightness: %d\n",
+					 panel->name, bl_ret);
+		}
+	} else if (power_mode == SDE_MODE_DPMS_LP1 || panel->bl_config.amb670_curve) {
+		int light_ret;
 
 		panel->amb670_global_hbm = false;
 		panel->amb670_hbm_delay_updates = 0;
+		light_ret = dsi_panel_apply_aod_light_mode(panel);
 		if (light_ret)
 			DSI_WARN("[%s] failed to set AOD light mode: %d\n",
 				 panel->name, light_ret);
