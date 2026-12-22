@@ -1083,8 +1083,9 @@ int sde_connector_pre_kickoff(struct drm_connector *connector)
 	}
 
 	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI && c_state->base.crtc &&
-	    !to_sde_crtc_state(c_state->base.crtc->state)->fod_dim_layer.rect.w)
-		oplus_fod_commit_release(display);
+	    !to_sde_crtc_state(c_state->base.crtc->state)->fod_dim_layer.rect.w &&
+	    !oplus_fod_exit_after_frame(display))
+		oplus_fod_commit_release(display, true);
 
 	if (!c_conn->ops.pre_kickoff)
 		return 0;

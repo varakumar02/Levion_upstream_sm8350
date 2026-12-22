@@ -276,6 +276,7 @@ struct dsi_panel {
 	bool fingerprint_hbm;
 	bool fingerprint_hbm_aod;
 	bool fingerprint_hbm_release_pending;
+	bool fingerprint_hbm_tail_pending;
 	bool sunlight_hbm;
 	bool te_using_watchdog_timer;
 	struct dsi_qsync_capabilities qsync_caps;
@@ -375,6 +376,7 @@ int dsi_panel_post_enable(struct dsi_panel *panel);
 int dsi_panel_post_on_backlight(struct dsi_panel *panel);
 void dsi_panel_apply_amb670_setup(struct dsi_panel *panel);
 int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 level);
+int dsi_panel_finish_fingerprint_hbm(struct dsi_panel *panel);
 int dsi_panel_send_sunlight_hbm(struct dsi_panel *panel, bool enabled);
 
 int dsi_panel_pre_disable(struct dsi_panel *panel);

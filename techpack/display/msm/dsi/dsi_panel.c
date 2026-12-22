@@ -720,12 +720,100 @@ int dsi_panel_apply_aod_light_mode(struct dsi_panel *panel)
 			dsi_display_scale_backlight(panel, panel->bl_config.bl_level));
 }
 
+/* AMB670 AOR setup for fingerprint HBM: 0 one frame later, 1 with HBM, 2 never. */
+static unsigned int fod_aor_mode;
+module_param(fod_aor_mode, uint, 0644);
+
+/* Locate the control/brightness pair which switches the AMB670 to HBM. */
+static int dsi_panel_fod_hbm_pair(const struct dsi_panel *panel)
+{
+	const struct dsi_panel_cmd_set *set =
+		&panel->cur_mode->priv_info->cmd_sets[DSI_CMD_SET_OPLUS_HBM_ON];
+	u32 i;
+
+	if (!panel->bl_config.amb670_curve)
+		return -ENOENT;
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->iris_active)
+		return -ENOENT;
+#endif
+
+	for (i = 0; i + 1 < set->count; i++) {
+		const struct mipi_dsi_msg *control = &set->cmds[i].msg;
+		const struct mipi_dsi_msg *dbv = &set->cmds[i + 1].msg;
+
+		if (control->tx_len == 2 && dbv->tx_len == 3 &&
+		    *(const u8 *)control->tx_buf == MIPI_DCS_WRITE_CONTROL_DISPLAY &&
+		    *(const u8 *)dbv->tx_buf == MIPI_DCS_SET_DISPLAY_BRIGHTNESS)
+			return i;
+	}
+
+	return -ENOENT;
+}
+
+/*
+ * The HBM command set waits between the HBM switch and the AOR setup, for up
+ * to 48 ms. Send the two parts separately, so that the dim layer can reach the
+ * panel together with the HBM switch.
+ */
+static int dsi_panel_tx_fod_hbm(struct dsi_panel *panel, u32 pair, bool send_pair)
+{
+	const struct dsi_panel_cmd_set *set =
+		&panel->cur_mode->priv_info->cmd_sets[DSI_CMD_SET_OPLUS_HBM_ON];
+	ssize_t len;
+	u32 i;
+
+	for (i = 0; i < set->count; i++) {
+		struct dsi_cmd_desc cmd = set->cmds[i];
+
+		if ((i == pair || i == pair + 1) != send_pair)
+			continue;
+
+		cmd.ctrl_flags = 0;
+		if (set->state == DSI_CMD_SET_STATE_LP)
+			cmd.msg.flags |= MIPI_DSI_MSG_USE_LPM;
+		if (i == pair) {
+			cmd.msg.flags |= MIPI_DSI_MSG_BATCH_COMMAND;
+			cmd.last_command = false;
+		}
+
+		len = dsi_host_transfer_sub(panel->host, &cmd);
+		if (len < 0) {
+			DSI_ERR("[%s] failed to send fingerprint HBM command %u: %zd\n",
+				panel->name, i, len);
+			return len;
+		}
+	}
+
+	return 0;
+}
+
+/* Send what dsi_panel_set_fingerprint_hbm() left for after the first HBM frame. */
+int dsi_panel_finish_fingerprint_hbm(struct dsi_panel *panel)
+{
+	int pair;
+
+	lockdep_assert_held(&panel->panel_lock);
+
+	if (!panel->fingerprint_hbm_tail_pending)
+		return 0;
+
+	panel->fingerprint_hbm_tail_pending = false;
+	if (!panel->fingerprint_hbm || !panel->panel_initialized ||
+	    panel->power_mode != SDE_MODE_DPMS_ON ||
+	    atomic_read(&panel->esd_recovery_pending))
+		return 0;
+
+	pair = dsi_panel_fod_hbm_pair(panel);
+	return pair < 0 ? 0 : dsi_panel_tx_fod_hbm(panel, pair, false);
+}
+
 int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 level)
 {
 	struct dsi_display_mode *mode = panel->cur_mode;
 	enum dsi_cmd_set_type on, off;
 	bool dozing;
-	int ret;
+	int ret, pair;
 
 	lockdep_assert_held(&panel->panel_lock);
 
@@ -768,10 +856,19 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 					dsi_panel_amb670_dbv(panel, level, global_hbm));
 		if (!ret)
 			panel->amb670_global_hbm = global_hbm;
+	} else if (enabled && !dozing && (pair = dsi_panel_fod_hbm_pair(panel)) >= 0) {
+		unsigned int aor_mode = READ_ONCE(fod_aor_mode);
+
+		ret = aor_mode == 1 ? dsi_panel_tx_fod_hbm(panel, pair, false) : 0;
+		if (!ret)
+			ret = dsi_panel_tx_fod_hbm(panel, pair, true);
+		panel->fingerprint_hbm_tail_pending = !ret && !aor_mode;
 	} else {
 		ret = dsi_panel_tx_cmd_set(panel, enabled ? on : off);
 	}
 	if (!ret) {
+		if (!enabled)
+			panel->fingerprint_hbm_tail_pending = false;
 		panel->fingerprint_hbm = enabled;
 		panel->fingerprint_hbm_aod = enabled && dozing;
 		if (!enabled && dozing) {
@@ -5654,6 +5751,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	if (!panel->amb670_id2)
 		panel->amb670_id2_sampled = false;
 	panel->fingerprint_hbm = false;
+	panel->fingerprint_hbm_tail_pending = false;
 	panel->fingerprint_hbm_aod = false;
 	WRITE_ONCE(panel->fingerprint_hbm_release_pending, false);
 	WRITE_ONCE(panel->sunlight_hbm, false);

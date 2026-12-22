@@ -5320,35 +5320,57 @@ end:
 	return ret;
 }
 
-static void sde_encoder_start_fod_session(struct sde_encoder_virt *sde_enc,
+static void sde_encoder_update_fod_session(struct sde_encoder_virt *sde_enc,
 		bool before_kickoff)
 {
 	struct sde_encoder_phys *master = sde_enc->cur_master;
 	struct dsi_display *display;
 	bool amb670_cmd_mode;
+	u32 frame_us;
 
 	if (!master || !master->connector ||
 	    master->connector->connector_type != DRM_MODE_CONNECTOR_DSI ||
-	    !sde_enc->crtc ||
-	    !to_sde_crtc_state(sde_enc->crtc->state)->fod_dim_layer.rect.w)
+	    !sde_enc->crtc)
 		return;
 
 	display = to_sde_connector(master->connector)->display;
 	if (!display || !display->panel)
 		return;
 
+	if (!to_sde_crtc_state(sde_enc->crtc->state)->fod_dim_layer.rect.w) {
+		if (!before_kickoff && oplus_fod_exit_after_frame(display)) {
+			sde_encoder_wait_for_event(&sde_enc->base, MSM_ENC_TX_COMPLETE);
+			oplus_fod_commit_release(display, true);
+		}
+		return;
+	}
+
 	amb670_cmd_mode = display->panel->bl_config.amb670_curve &&
 			  display->config.panel_mode == DSI_OP_CMD_MODE;
-	if (before_kickoff != amb670_cmd_mode || !oplus_fod_hbm_pending(display))
+	if (before_kickoff) {
+		/*
+		 * The panel latches HBM at the next TE, which also starts the
+		 * transfer of the dimmed frame. Nothing may delay the kickoff
+		 * after this, or the previous frame is shown in HBM.
+		 */
+		if (amb670_cmd_mode && !oplus_fod_enter_after_frame() &&
+		    oplus_fod_hbm_pending(display))
+			oplus_fod_start_session(display);
 		return;
+	}
 
-	/*
-	 * AMB670 prepares fingerprint HBM at frame kickoff. Waiting for
-	 * TX_COMPLETE would first scan out the dim layer at normal panel gain.
-	 */
-	if (amb670_cmd_mode ||
+	if (oplus_fod_hbm_pending(display) &&
 	    !sde_encoder_wait_for_event(&sde_enc->base, MSM_ENC_TX_COMPLETE))
 		oplus_fod_start_session(display);
+
+	if (oplus_fod_tail_pending(display)) {
+		/* Leave the panel one full frame in HBM before the AOR setup. */
+		sde_encoder_wait_for_event(&sde_enc->base, MSM_ENC_TX_COMPLETE);
+		frame_us = USEC_PER_SEC /
+			max(drm_mode_vrefresh(&sde_enc->crtc->state->adjusted_mode), 30);
+		usleep_range(frame_us, frame_us + 500);
+		oplus_fod_finish_session(display);
+	}
 }
 
 void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
@@ -5396,9 +5418,9 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 	iris_sde_encoder_kickoff(sde_enc->num_phys_encs, sde_enc->cur_master);
 #endif
 	/* All phys encs are ready to go, trigger the kickoff */
-	sde_encoder_start_fod_session(sde_enc, true);
+	sde_encoder_update_fod_session(sde_enc, true);
 	_sde_encoder_kickoff_phys(sde_enc, config_changed);
-	sde_encoder_start_fod_session(sde_enc, false);
+	sde_encoder_update_fod_session(sde_enc, false);
 
 	/* allow phys encs to handle any post-kickoff business */
 	for (i = 0; i < sde_enc->num_phys_encs; i++) {

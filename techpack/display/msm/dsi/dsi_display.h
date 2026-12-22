@@ -697,8 +697,12 @@ int dsi_display_cmd_engine_disable(struct dsi_display *display);
 bool oplus_fod_session_dim(const struct dsi_display *display, bool pressed);
 bool oplus_fod_hbm_pending(const struct dsi_display *display);
 void oplus_fod_start_session(struct dsi_display *display);
+bool oplus_fod_tail_pending(const struct dsi_display *display);
+void oplus_fod_finish_session(struct dsi_display *display);
+bool oplus_fod_enter_after_frame(void);
+bool oplus_fod_exit_after_frame(const struct dsi_display *display);
 void oplus_fod_complete_frame(struct dsi_display *display, bool pressed);
-void oplus_fod_commit_release(struct dsi_display *display);
+void oplus_fod_commit_release(struct dsi_display *display, bool undimmed);
 int oplus_fod_register(struct dsi_display *display);
 void oplus_fod_unregister(struct dsi_display *display);
 
