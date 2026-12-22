@@ -49,7 +49,8 @@ static int sec_enable_black_gesture(struct chip_data_s6sy792 *chip_info, int ena
 	TPD_INFO("%s, enable = %d\n", __func__, enable);
 
 	if (enable) {
-		touch_i2c_write_word(chip_info->client, SEC_CMD_WAKEUP_GESTURE_MODE, 0xFFFF);
+		touch_i2c_write_word(chip_info->client, SEC_CMD_WAKEUP_GESTURE_MODE,
+				     chip_info->black_gesture_indep ? chip_info->gesture_mask : 0xFFFF);
 		for (i = 0; i < 20; i++) {
 			touch_i2c_write_byte(chip_info->client, SEC_CMD_SET_POWER_MODE, 0x01);
 			sec_mdelay(10);
@@ -110,6 +111,33 @@ static void sec_enable_gesture_mask(void *chip_data, uint32_t enable)
 	TPD_INFO("%s: %s!\n", __func__, enable == 1 ? "enable":"disable");
 }
 
+
+/* Translate the enabled screen-off gestures into the IC's gesture bits. */
+static void sec_set_gesture_state(void *chip_data, int state)
+{
+	struct chip_data_s6sy792 *chip_info = (struct chip_data_s6sy792 *)chip_data;
+	uint16_t state_inchip = 0;
+
+	SET_GESTURE_BIT(state, DOU_TAP, state_inchip, GESTURE_DOUBLECLICK_BIT);
+	SET_GESTURE_BIT(state, UP_VEE, state_inchip, GESTURE_UP_V_BIT);
+	SET_GESTURE_BIT(state, DOWN_VEE, state_inchip, GESTURE_DOWN_V_BIT);
+	SET_GESTURE_BIT(state, LEFT_VEE, state_inchip, GESTURE_LEFT_V_BIT);
+	SET_GESTURE_BIT(state, RIGHT_VEE, state_inchip, GESTURE_RIGHT_V_BIT);
+	SET_GESTURE_BIT(state, CIRCLE_GESTURE, state_inchip, GESTURE_O_BIT);
+	SET_GESTURE_BIT(state, DOWN2UP_SWIP, state_inchip, GESTURE_UP_BIT);
+	SET_GESTURE_BIT(state, RIGHT2LEFT_SWIP, state_inchip, GESTURE_LEFT_BIT);
+	SET_GESTURE_BIT(state, LEFT2RIGHT_SWIP, state_inchip, GESTURE_RIGHT_BIT);
+	SET_GESTURE_BIT(state, M_GESTRUE, state_inchip, GESTURE_M_BIT);
+	SET_GESTURE_BIT(state, W_GESTURE, state_inchip, GESTURE_W_BIT);
+	SET_GESTURE_BIT(state, SINGLE_TAP, state_inchip, GESTURE_SINGLE_TAP_BIT);
+	SET_GESTURE_BIT(state, S_GESTURE, state_inchip, GESTURE_S_BIT);
+	/* gesture '|v' and '||' both use bit15 */
+	if (CHK_BIT(state, (1 << UP2DOWN_SWIP)) || CHK_BIT(state, (1 << DOU_SWIP)))
+		SET_BIT(state_inchip, (1 << GESTURE_DOWN_BIT));
+
+	chip_info->gesture_mask = state_inchip;
+	TPD_INFO("%s: state %d, gesture mask 0x%04X\n", __func__, state, state_inchip);
+}
 
 static int sec_enable_charge_mode(struct chip_data_s6sy792 *chip_info, int enable)
 {
@@ -1655,6 +1683,7 @@ static struct oplus_touchpanel_operations sec_ops = {
 	.enable_fingerprint         = sec_enable_fingerprint_mode,
 	.screenon_fingerprint_info  = sec_get_fingerprint_info,
 	.enable_gesture_mask        = sec_enable_gesture_mask,
+	.set_gesture_state          = sec_set_gesture_state,
 	.rate_white_list_ctrl       = sec_rate_white_list_ctrl,
 #ifdef CONFIG_TOUCHPANEL_ALGORITHM
 	.special_points_report      = sec_get_touch_points_specail,
@@ -3296,6 +3325,7 @@ static int sec_tp_probe(struct i2c_client *client)
 		goto err_register_driver;
 	}
 	chip_info->irq_requested = true;
+	chip_info->black_gesture_indep = ts->black_gesture_indep_support;
 	ts->tp_suspend_order = TP_LCD_SUSPEND;
 	chip_info->monitor_data = &ts->monitor_data;
 

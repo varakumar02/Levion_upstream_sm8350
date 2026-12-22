@@ -108,6 +108,22 @@
 #define SEC_CMD_FLASH_READ_SIZE                 0xD1
 #define SEC_CMD_FLASH_READ_DATA                 0xD2
 #define SEC_CMD_WAKEUP_GESTURE_MODE             0x39
+
+/* Gesture bits of SEC_CMD_WAKEUP_GESTURE_MODE */
+#define GESTURE_DOUBLECLICK_BIT                 8
+#define GESTURE_UP_V_BIT                        9
+#define GESTURE_DOWN_V_BIT                      10
+#define GESTURE_LEFT_V_BIT                      11
+#define GESTURE_RIGHT_V_BIT                     12
+#define GESTURE_O_BIT                           13
+#define GESTURE_UP_BIT                          14
+#define GESTURE_DOWN_BIT                        15
+#define GESTURE_LEFT_BIT                        0
+#define GESTURE_RIGHT_BIT                       1
+#define GESTURE_M_BIT                           2
+#define GESTURE_W_BIT                           3
+#define GESTURE_SINGLE_TAP_BIT                  5
+#define GESTURE_S_BIT                           6
 #define SEC_CMD_SET_POWER_MODE                  0xE4
 #define SEC_CMD_DISABLE_GESTURE_MODE            0x66
 #define SET_CMD_SET_CHARGER_MODE                0x32
@@ -292,6 +308,8 @@ struct chip_data_s6sy792 {
 	bool                            irq_requested;
 	int                             *in_suspend;
 	int                             tp_index;
+	uint16_t gesture_mask;			/* screen-off gestures the IC detects */
+	bool black_gesture_indep;		/* gestures are enabled one by one */
 #ifdef CONFIG_OPLUS_TP_APK
 
 	bool lock_point_status;
