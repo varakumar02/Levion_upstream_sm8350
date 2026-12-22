@@ -270,16 +270,6 @@ static ssize_t dynamic_osc_clock_store(struct kobject *kobj,
 
 static struct kobj_attribute dynamic_osc_clock_attr = __ATTR_RW(dynamic_osc_clock);
 
-static struct attribute *oplus_display_attrs[] = {
-	&power_status_attr.attr,
-	&dynamic_osc_clock_attr.attr,
-	NULL,
-};
-
-static const struct attribute_group oplus_display_group = {
-	.attrs = oplus_display_attrs,
-};
-
 #if IS_REACHABLE(CONFIG_TOUCHPANEL_NOTIFY)
 static DEFINE_SPINLOCK(fod_touch_lock);
 static struct touchpanel_event fod_touch;
@@ -592,6 +582,29 @@ unlock:
 	mutex_unlock(&fod_lock);
 }
 
+static long oplus_fod_fp_press_locked(bool enable)
+{
+	long ret;
+
+	lockdep_assert_held(&fod_lock);
+	if (fod_armed && oplus_fod_uses_session_hbm(fod_display->panel)) {
+		/* The pressed plane signals readiness. The armed session owns HBM. */
+		return 0;
+	}
+	if (enable && !fod_armed)
+		return -EAGAIN;
+
+	fod_press_retries = 0;
+	cancel_delayed_work(&fod_press_work);
+	ret = oplus_fod_set_pressed(fod_display, enable);
+	if (enable && ret == -EAGAIN) {
+		fod_press_retries = FOD_PRESS_RETRIES;
+		schedule_delayed_work(&fod_press_work, msecs_to_jiffies(FOD_PRESS_RETRY_MS));
+		ret = 0;
+	}
+	return ret;
+}
+
 static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	unsigned int enable;
@@ -633,20 +646,8 @@ static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long a
 			cancel_delayed_work(&fod_press_work);
 			ret = oplus_fod_set_pressed(fod_display, false);
 		}
-	} else if (fod_armed && oplus_fod_uses_session_hbm(fod_display->panel)) {
-		/* The pressed plane signals readiness. The armed session owns HBM. */
-		ret = 0;
-	} else if (!enable || fod_armed) {
-		fod_press_retries = 0;
-		cancel_delayed_work(&fod_press_work);
-		ret = oplus_fod_set_pressed(fod_display, enable);
-		if (enable && ret == -EAGAIN) {
-			fod_press_retries = FOD_PRESS_RETRIES;
-			schedule_delayed_work(&fod_press_work, msecs_to_jiffies(FOD_PRESS_RETRY_MS));
-			ret = 0;
-		}
 	} else {
-		ret = -EAGAIN;
+		ret = oplus_fod_fp_press_locked(enable);
 	}
 	mutex_unlock(&fod_lock);
 	return ret;
@@ -715,6 +716,66 @@ u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod)
 
 	return last_alpha;
 }
+
+static ssize_t hbm_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
+{
+	struct dsi_display *display = READ_ONCE(fod_display);
+
+	if (!display)
+		return -ENODEV;
+
+	return sysfs_emit(buf, "%u\n", READ_ONCE(display->panel->sunlight_hbm));
+}
+
+/* Same as PANEL_IOCTL_SET_HBM: any non-zero level turns high brightness on. */
+static ssize_t hbm_store(struct kobject *kobj, struct kobj_attribute *attr,
+			 const char *buf, size_t count)
+{
+	unsigned int level;
+	int ret;
+
+	ret = kstrtouint(buf, 10, &level);
+	if (ret)
+		return ret;
+
+	mutex_lock(&fod_lock);
+	ret = fod_display ? oplus_sunlight_set_hbm(fod_display, level) : -ENODEV;
+	mutex_unlock(&fod_lock);
+	return ret ? ret : count;
+}
+
+static struct kobj_attribute hbm_attr = __ATTR_RW(hbm);
+
+/* Same as PANEL_IOCTL_SET_FP_PRESS. */
+static ssize_t notify_fppress_store(struct kobject *kobj, struct kobj_attribute *attr,
+				    const char *buf, size_t count)
+{
+	unsigned int pressed;
+	long ret;
+
+	ret = kstrtouint(buf, 10, &pressed);
+	if (ret)
+		return ret;
+
+	mutex_lock(&fod_lock);
+	ret = fod_display ? oplus_fod_fp_press_locked(pressed) : -ENODEV;
+	mutex_unlock(&fod_lock);
+	return ret ? ret : count;
+}
+
+static struct kobj_attribute notify_fppress_attr = __ATTR_WO(notify_fppress);
+
+static struct attribute *oplus_display_attrs[] = {
+	&power_status_attr.attr,
+	&dynamic_osc_clock_attr.attr,
+	&hbm_attr.attr,
+	&notify_fppress_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group oplus_display_group = {
+	.attrs = oplus_display_attrs,
+};
 
 int oplus_fod_register(struct dsi_display *display)
 {
