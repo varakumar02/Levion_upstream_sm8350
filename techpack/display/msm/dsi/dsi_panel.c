@@ -869,9 +869,9 @@ static int dsi_panel_wled_register(struct dsi_panel *panel,
 	return 0;
 }
 
-static u32 dsi_panel_amb670_aod_brightness(u32 level)
+static u32 dsi_panel_aod_brightness(u32 level)
 {
-	/* Low-light brightness curve from Sakura 5.4, in panel DBV units. */
+	/* LP2 AOD brightness curve from 5.4 for both OnePlus 9 series panels, in DBV units. */
 	static const struct {
 		u32 level;
 		u32 dbv;
@@ -935,10 +935,11 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 		rc = dsi_panel_amb670_hbm_delay(panel, false);
 		if (rc)
 			return rc;
-	} else if (panel->bl_config.amb670_curve && panel->aod_low_light &&
-		   panel->power_mode == SDE_MODE_DPMS_LP2) {
+	} else if (panel->power_mode == SDE_MODE_DPMS_LP2 &&
+		   (panel->bl_config.amb670_curve ? panel->aod_low_light :
+		    panel->bl_config.fod_session)) {
 		/* LP1 uses the panel's AOD light mode before system suspend. */
-		bl_lvl = dsi_panel_amb670_aod_brightness(bl_lvl);
+		bl_lvl = dsi_panel_aod_brightness(bl_lvl);
 	}
 
 	if (unlikely(panel->bl_config.lp_mode)) {
@@ -5035,6 +5036,16 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 		if (!dozing && dsi_panel_is_type_oled(panel))
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 							"ibb", REGULATOR_MODE_IDLE);
+		/* The AMB655X takes the dimmed LP2 level before the LP2 command. */
+		if (power_mode == SDE_MODE_DPMS_LP2 && panel->bl_config.fod_session &&
+		    !panel->bl_config.amb670_curve && !panel->fingerprint_hbm) {
+			rc = dsi_panel_set_backlight(panel, dsi_panel_aod_brightness(
+				dsi_display_scale_backlight(panel, panel->bl_config.bl_level)));
+			if (rc)
+				DSI_WARN("[%s] failed to set LP2 brightness: %d\n",
+					 panel->name, rc);
+			usleep_range(20000, 30000);
+		}
 		command = DSI_CMD_SET_LP2;
 		/* AMB670 timings without LP2 commands enter panel AOD via LP1. */
 		if (power_mode == SDE_MODE_DPMS_LP1 ||
