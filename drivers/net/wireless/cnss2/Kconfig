@@ -228,3 +228,11 @@ config CNSS_SHUTDOWN_CALLBACK
 	  called and then cnss_remove be called. If target or system disabled
 	  IOMMU during shutdown and PCIe required this feature, then enabled
 	  it.
+
+config OPLUS_FEATURE_WIFI_BDF
+	bool "Retry loading an incomplete Wi-Fi BDF"
+	depends on CNSS2
+	help
+	  Compare the loaded board data file with /odm/etc/wifi/<name> and
+	  request it again (up to 5 times) while it is still short.
+
