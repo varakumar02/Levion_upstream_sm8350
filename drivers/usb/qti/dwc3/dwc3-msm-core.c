@@ -6496,7 +6496,8 @@ static int dwc3_msm_core_init(struct dwc3_msm *mdwc)
 	 * dwc3_suspend_common() while operating in host mode.
 	 */
 	wakeup_source = of_property_read_bool(node, "wakeup-source");
-	device_init_wakeup(mdwc->dev, wakeup_source);
+	/* The glue always holds off suspend while the cable keeps the link up. */
+	device_init_wakeup(mdwc->dev, true);
 	device_init_wakeup(dwc->dev, wakeup_source);
 
 	mdwc->xhci_pm_ops = kzalloc(sizeof(struct dev_pm_ops), GFP_ATOMIC);
