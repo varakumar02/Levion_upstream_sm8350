@@ -2011,6 +2011,11 @@ static void ufshcd_gate_work(struct work_struct *work)
 	int ret;
 
 	scoped_guard(spinlock_irqsave, &hba->clk_gating.lock) {
+#ifdef OPLUS_FEATURE_UFS_DRIVER
+		/* Already gated: a second run would mark the clocks on while they are off */
+		if (hba->clk_gating.state == CLKS_OFF)
+			return;
+#endif
 		/*
 		 * In case you are here to cancel this work the gating state
 		 * would be marked as REQ_CLKS_ON. In this case save time by
