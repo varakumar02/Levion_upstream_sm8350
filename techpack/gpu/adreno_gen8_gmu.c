@@ -2078,8 +2078,10 @@ int gen8_gmu_probe(struct kgsl_device *device,
 	gmu->stats_interval = HFI_FEATURE_GMU_STATS_INTERVAL;
 
 	/* GMU sysfs nodes setup */
-	(void) kobject_init_and_add(&gmu->log_kobj, &log_kobj_type, &dev->kobj, "log");
-	(void) kobject_init_and_add(&gmu->stats_kobj, &stats_kobj_type, &dev->kobj, "stats");
+	if (kobject_init_and_add(&gmu->log_kobj, &log_kobj_type, &dev->kobj, "log"))
+		dev_warn(GMU_PDEV_DEV(device), "Failed to add the GMU log sysfs node\n");
+	if (kobject_init_and_add(&gmu->stats_kobj, &stats_kobj_type, &dev->kobj, "stats"))
+		dev_warn(GMU_PDEV_DEV(device), "Failed to add the GMU stats sysfs node\n");
 
 	spin_lock_init(&gmu->hfi.cmdq_lock);
 

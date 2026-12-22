@@ -1700,8 +1700,9 @@ static void print_dcvs_clients_votes(void)
 				 (dcvs_client_p[i].latency <
 				  DCVS_CLIENTS_VOTES_SLEEP_LATENCY_THRESHOLD_US) &&
 				 dcvs_client_p[i].sleep_disable &&
-				 ((dcvs_client_p[i].set_sleep_disable == STANDALONE_APCR_ENABLED) ||
-				  (dcvs_client_p[i].set_sleep_disable == LPM_DISABLED)))
+				 dcvs_client_p[i].set_sleep_disable &&
+				 ((dcvs_client_p[i].sleep_disable == STANDALONE_APCR_ENABLED) ||
+				  (dcvs_client_p[i].sleep_disable == LPM_DISABLED)))
 					? "YES"
 					: "NO");
 

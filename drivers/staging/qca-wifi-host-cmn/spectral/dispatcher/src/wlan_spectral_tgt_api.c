@@ -427,7 +427,7 @@ tgt_spectral_use_broadcast(struct wlan_objmgr_pdev *pdev, bool use_bcast)
 	tx_ops = wlan_psoc_get_lmac_if_txops(psoc);
 	if (!tx_ops) {
 		spectral_err("tx_ops is NULL");
-		return false;
+		return QDF_STATUS_E_FAILURE;
 	}
 
 	psptrl_tx_ops = &tx_ops->sptrl_tx_ops;

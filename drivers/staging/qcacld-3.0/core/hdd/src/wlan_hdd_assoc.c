@@ -1531,13 +1531,13 @@ void hdd_copy_he_caps(struct hdd_station_ctx *hdd_sta_ctx,
 		     HE_MAC_CAP_AGGR_RX_BITS, he_caps->multi_tid_aggr_rx_supp);
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[1], HE_MAC_CAP_HE_LINK_0_POS,
 		     HE_MAC_CAP_HE_LINK_0_BITS,
-		     (he_caps->he_link_adaptation &&
+		     (he_caps->he_link_adaptation &
 		      HE_MAC_CAP_HE_LINK_0_MASK));
 
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[2], HE_MAC_CAP_HE_LINK_1_POS,
 		     HE_MAC_CAP_HE_LINK_1_BITS,
-		     (he_caps->he_link_adaptation &&
-		      HE_MAC_CAP_HE_LINK_1_MASK));
+		     ((he_caps->he_link_adaptation &
+		       HE_MAC_CAP_HE_LINK_1_MASK) >> 1));
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[2], HE_MAC_CAP_ALL_ACK_POS,
 		     HE_MAC_CAP_ALL_ACK_BITS, he_caps->all_ack);
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[2], HE_MAC_CAP_TRIGD_RSP_POS,
@@ -1585,13 +1585,13 @@ void hdd_copy_he_caps(struct hdd_station_ctx *hdd_sta_ctx,
 		     HE_MAC_CAP_AMSDU_IN_AMPDU_BITS, he_caps->amsdu_in_ampdu);
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[4], HE_MAC_CAP_MULTI_TID_0_POS,
 		     HE_MAC_CAP_MULTI_TID_0_BITS,
-		     (he_caps->multi_tid_aggr_tx_supp &&
+		     (he_caps->multi_tid_aggr_tx_supp &
 		      HE_MAC_CAP_MULTI_TID_0_MASK));
 
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[5], HE_MAC_CAP_MULTI_TID_1_POS,
 		     HE_MAC_CAP_MULTI_TID_1_BITS,
-		     (he_caps->multi_tid_aggr_tx_supp &&
-		      HE_MAC_CAP_MULTI_TID_1_MASK));
+		     ((he_caps->multi_tid_aggr_tx_supp &
+		       HE_MAC_CAP_MULTI_TID_1_MASK) >> 1));
 	QDF_SET_BITS(he_cap_elem->mac_cap_info[5], HE_MAC_CAP_SUB_CH_SEL_POS,
 		     HE_MAC_CAP_SUB_CH_SEL_BITS,
 		     he_caps->he_sub_ch_sel_tx_supp);
@@ -1640,13 +1640,13 @@ void hdd_copy_he_caps(struct hdd_station_ctx *hdd_sta_ctx,
 		     he_caps->he_1x_ltf_800_gi_ppdu);
 	QDF_SET_BITS(he_cap_elem->phy_cap_info[1], HE_PHY_CAP_MAX_NSTS0_POS,
 		     HE_PHY_CAP_MAX_NSTS0_BITS,
-		     (he_caps->midamble_tx_rx_max_nsts &&
-		     HE_PHY_CAP_MAX_NSTS0_MASK));
+		     (he_caps->midamble_tx_rx_max_nsts &
+		      HE_PHY_CAP_MAX_NSTS0_MASK));
 
 	QDF_SET_BITS(he_cap_elem->phy_cap_info[2], HE_PHY_CAP_MAX_NSTS1_POS,
 		     HE_PHY_CAP_MAX_NSTS1_BITS,
-		     (he_caps->midamble_tx_rx_max_nsts &&
-		     HE_PHY_CAP_MAX_NSTS1_MASK));
+		     ((he_caps->midamble_tx_rx_max_nsts &
+		       HE_PHY_CAP_MAX_NSTS1_MASK) >> 1));
 	QDF_SET_BITS(he_cap_elem->phy_cap_info[2], HE_PHY_CAP_LTF_3200_GI_POS,
 		     HE_PHY_CAP_LTF_3200_GI_BITS,
 		     he_caps->he_4x_ltf_3200_gi_ndp);

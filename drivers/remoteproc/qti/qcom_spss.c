@@ -489,7 +489,8 @@ set_load_fail:
 	regulator_set_voltage(regulator->reg, regulator->uV, INT_MAX);
 
 set_voltage_fail:
-	(void)regulator_enable(regulator->reg);
+	if (regulator_enable(regulator->reg))
+		dev_err(spss->dev, "Failed to enable the regulator again\n");
 
 finish:
 	return ret;

@@ -2839,11 +2839,13 @@ done:
 	return res;
 }
 
-static long ipa3_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+#define IPA_IOCTL_HEADER_SIZE 512
+
+static long __ipa3_ioctl(struct file *filp, unsigned int cmd, unsigned long arg,
+			 u8 *header)
 {
 	int retval = 0;
 	u32 pyld_sz;
-	u8 header[512] = { 0 };
 	u8 *param = NULL;
 	bool is_vlan_mode;
 	struct ipa_ioc_coal_evict_policy evict_pol;
@@ -4485,6 +4487,21 @@ send:
 	IPA_ACTIVE_CLIENTS_DEC_SIMPLE();
 
 	return retval;
+}
+
+static long ipa3_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+{
+	u8 *header;
+	long ret;
+
+	header = kzalloc(IPA_IOCTL_HEADER_SIZE, GFP_KERNEL);
+	if (!header)
+		return -ENOMEM;
+
+	ret = __ipa3_ioctl(filp, cmd, arg, header);
+	kfree(header);
+
+	return ret;
 }
 
 /**
