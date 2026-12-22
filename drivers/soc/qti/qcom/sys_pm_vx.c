@@ -17,6 +17,8 @@
 #include <linux/slab.h>
 #include <linux/seq_file.h>
 #include <linux/uaccess.h>
+#include <linux/mailbox_client.h>
+#include <linux/mailbox/qmp.h>
 #include <linux/soc/qcom/qcom_aoss.h>
 #include <soc/qcom/qcom_stats.h>
 
@@ -84,6 +86,8 @@ struct vx_platform_data {
 	const char **aoss_drvs;
 	struct mutex lock;
 	struct qmp *qmp;
+	struct mbox_client cl;
+	struct mbox_chan *chan;
 	ktime_t suspend_time;
 	ktime_t resume_time;
 	bool debug_enable;
@@ -104,6 +108,15 @@ enum {
 	DISABLE_MSG,
 	CXPC_MSG,
 	AOSS_SHUTDOWN_MSG,
+};
+
+static const char * const drv_names_lahaina[][MAX_DRV_NAMES] = {
+	[CXPC_DRV_NAME] = {"TZ", "HYP", "HLOS", "L3", "SECPROC", "AUDIO", "SENSOR", "AOP",
+			"DEBUG", "GPU", "DISPLAY", "COMPUTE", "MDM SW", "MDM HW", "WLAN RF",
+			"WLAN BB", "DDR AUX", "ARC CPRF", ""},
+	[AOSS_DRV_NAME] = {"TZ", "HYP", "HLOS", "L3", "SECPROC", "AUDIO", "SENSOR", "AOP",
+			"DEBUG", "GPU", "DISPLAY", "COMPUTE", "MDM SW", "MDM HW", "WLAN RF",
+			"WLAN BB", "DDR AUX", "ARC CPRF", ""},
 };
 
 static const char * const drv_names_kalama[][MAX_DRV_NAMES] = {
@@ -301,6 +314,20 @@ static ssize_t debug_enable_store(struct device *dev,
 }
 static DEVICE_ATTR_RW(debug_enable);
 
+/* Older chips such as Lahaina reach the AOP over a mailbox. */
+static int vx_send(struct vx_platform_data *pd, char *buf, size_t len)
+{
+	struct qmp_pkt pkt = { .size = len, .data = buf };
+	int ret;
+
+	if (pd->qmp)
+		return qmp_send(pd->qmp, buf, len);
+
+	ret = mbox_send_message(pd->chan, &pkt);
+
+	return ret < 0 ? ret : 0;
+}
+
 static void trigger_dump(struct vx_platform_data *pd)
 {
 	int ret = 0;
@@ -313,7 +340,7 @@ static void trigger_dump(struct vx_platform_data *pd)
 	scnprintf(buf, sizeof(buf),
 			"{class: misc_debug, res: do_crash_dump, tmr: %d}", pd->timer_ms);
 
-	ret = qmp_send(pd->qmp, buf, sizeof(buf));
+	ret = vx_send(pd, buf, sizeof(buf));
 	if (ret)
 		pr_err("Error sending qmp message: %d\n", ret);
 
@@ -344,7 +371,7 @@ static void sys_pm_vx_send_msg(struct vx_platform_data *pd)
 		return;
 	}
 
-	ret = qmp_send(pd->qmp, buf, sizeof(buf));
+	ret = vx_send(pd, buf, sizeof(buf));
 	if (ret)
 		pr_err("Error sending qmp message: %d\n", ret);
 
@@ -615,6 +642,8 @@ static void vx_create_debug_nodes(struct dentry *root, struct vx_platform_data *
 }
 
 static const struct of_device_id drv_match_table[] = {
+	{ .compatible = "qcom,sys-pm-lahaina",
+	  .data = drv_names_lahaina },
 	{ .compatible = "qcom,sys-pm-kalama",
 	  .data = drv_names_kalama },
 	{ .compatible = "qcom,sys-pm-pineapple",
@@ -702,10 +731,21 @@ static int vx_probe(struct platform_device *pdev)
 		goto fail_create_set_timer;
 	}
 
-	pd->qmp = qmp_get(&pdev->dev);
-	if (IS_ERR(pd->qmp)) {
-		ret = PTR_ERR(pd->qmp);
-		goto fail_get_qmp;
+	if (of_property_present(pdev->dev.of_node, "mboxes")) {
+		pd->cl.dev = &pdev->dev;
+		pd->cl.tx_block = true;
+		pd->cl.tx_tout = 1000;
+		pd->chan = mbox_request_channel(&pd->cl, 0);
+		if (IS_ERR(pd->chan)) {
+			ret = PTR_ERR(pd->chan);
+			goto fail_get_qmp;
+		}
+	} else {
+		pd->qmp = qmp_get(&pdev->dev);
+		if (IS_ERR(pd->qmp)) {
+			ret = PTR_ERR(pd->qmp);
+			goto fail_get_qmp;
+		}
 	}
 
 	mutex_init(&pd->lock);
@@ -738,7 +778,10 @@ static void vx_remove(struct platform_device *pdev)
 	device_remove_file(&pdev->dev, &dev_attr_debug_time_ms);
 	device_remove_file(&pdev->dev, &dev_attr_debug_enable);
 	device_remove_file(&pdev->dev, &dev_attr_set_timer_ms);
-	qmp_put(pd->qmp);
+	if (pd->qmp)
+		qmp_put(pd->qmp);
+	else
+		mbox_free_channel(pd->chan);
 	subsystem_sleep_debug_enable(false);
 }
 
