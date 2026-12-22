@@ -369,6 +369,12 @@ SECTIONS
 	early_init_stack = .;
 
 	. = ALIGN(SEGMENT_ALIGN);
+	/*
+	 * Keep _end off a 2 MiB boundary: the symbol finder of the SUSFS guard
+	 * module drops a last kallsyms offset with this alignment and refuses
+	 * to load.
+	 */
+	. += (. & (SZ_2M - 1)) ? 0 : SEGMENT_ALIGN;
 	__pecoff_data_size = ABSOLUTE(. - __initdata_begin);
 	_end = .;
 
