@@ -785,6 +785,14 @@ int dsi_panel_send_sunlight_hbm(struct dsi_panel *panel, bool enabled)
 {
 	lockdep_assert_held(&panel->panel_lock);
 
+	/*
+	 * The AMB670 curve reaches the panel's global HBM range by itself:
+	 * sunlight mode drives it at the top. Leaving it restores the user
+	 * level through the normal backlight path.
+	 */
+	if (panel->bl_config.amb670_curve)
+		return enabled ? dsi_panel_set_backlight(panel, AMB670_BRIGHTNESS_MAX) : 0;
+
 	return dsi_panel_tx_cmd_set(panel, enabled ? DSI_CMD_SET_OPLUS_HBM_ON :
 					   DSI_CMD_SET_OPLUS_HBM_OFF);
 }

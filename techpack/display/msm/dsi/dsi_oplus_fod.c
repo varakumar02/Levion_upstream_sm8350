@@ -75,14 +75,11 @@ unlock:
 	return ret;
 }
 
-/* High brightness for direct sunlight. The AMB670 curve enters HBM by itself. */
+/* High brightness for direct sunlight. */
 static int oplus_sunlight_set_hbm(struct dsi_display *display, bool enable)
 {
 	struct dsi_panel *panel = display->panel;
 	int ret = 0, clock_ret;
-
-	if (panel->bl_config.amb670_curve)
-		return -EOPNOTSUPP;
 
 	mutex_lock(&panel->panel_lock);
 	if (panel->sunlight_hbm == enable)
