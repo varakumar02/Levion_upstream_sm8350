@@ -645,6 +645,13 @@ struct sde_connector {
 	bool qsync_updated;
 	u32 ept_fps;
 
+#ifdef OPLUS_BUG_STABILITY
+	u32 qsync_dynamic_min_fps;
+	/* store the min fps value for next window setting */
+	u32 qsync_curr_dynamic_min_fps;
+	/* deferred min fps window setting status */
+	u32 qsync_deferred_window_status;
+#endif
 	bool colorspace_updated;
 
 	bool last_cmd_tx_sts;
@@ -661,6 +668,17 @@ struct sde_connector {
 
 	u32 max_mode_width;
 };
+#ifdef OPLUS_BUG_STABILITY
+struct dc_apollo_pcc_sync {
+	wait_queue_head_t bk_wait;
+	int dc_pcc_updated;
+	__u32 pcc;
+	__u32 pcc_last;
+	__u32 pcc_current;
+	struct mutex lock;
+	int backlight_pending;
+};
+#endif
 
 /**
  * to_sde_connector - convert drm_connector pointer to sde connector pointer
@@ -700,6 +718,16 @@ struct sde_connector {
  */
 #define sde_connector_get_qsync_mode(C) \
 	((C) ? to_sde_connector((C))->qsync_mode : 0)
+
+#ifdef OPLUS_BUG_STABILITY
+/**
+ * sde_connector_get_qsync_dynamic_min_fps - get sde connector's qsync_dynamic_min_fps
+ * @C: Pointer to drm connector structure
+ * Returns: Current cached qsync_dynamic_min_fps for given connector
+ */
+#define sde_connector_get_qsync_dynamic_min_fps(C) \
+	((C) ? to_sde_connector((C))->qsync_dynamic_min_fps : 0)
+#endif
 
 /**
  * sde_connector_get_propinfo - get sde connector's property info pointer
@@ -1392,5 +1420,8 @@ bool sde_connector_is_line_insertion_supported(struct sde_connector *sde_conn);
  * @skip_pre_kickoff: boolean to skip pre kickoff
  */
 void sde_connector_report_panel_dead(struct sde_connector *conn, bool skip_pre_kickoff);
+#ifdef OPLUS_BUG_STABILITY
+int _sde_connector_update_bl_scale_(struct sde_connector *c_conn);
+#endif
 
 #endif /* _SDE_CONNECTOR_H_ */

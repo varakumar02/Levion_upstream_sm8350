@@ -275,7 +275,6 @@ msm_drm-$(CONFIG_DRM_MSM_DSI) += dsi/dsi_phy.o \
 				 dsi/dsi_catalog.o \
 				 dsi/dsi_drm.o \
 				 dsi/dsi_display.o \
-				 dsi/dsi_oplus_fod.o \
 				 dsi/dsi_panel.o \
 				 dsi/dsi_clk_manager.o \
 				 dsi/dsi_display_test.o
@@ -314,3 +313,20 @@ msm_drm-$(CONFIG_DRM_MSM) += msm_atomic.o \
 
 CDEFINES += -DBUILD_TIMESTAMP=\"$(if $(SOURCE_DATE_EPOCH),$(shell date -u -d @$(SOURCE_DATE_EPOCH) +'%Y-%m-%dT%H:%M:%SZ'),unknown)\"
 
+
+# OnePlus display features (5.4 techpack/display/oplus)
+ccflags-y += -I$(DISPLAY_ROOT)/oplus
+msm_drm-$(CONFIG_DRM_MSM_DSI) += ../oplus/oplus_dsi_support.o \
+	../oplus/oplus_display_private_api.o \
+	../oplus/oplus_dc_diming.o \
+	../oplus/oplus_onscreenfingerprint.o \
+	../oplus/oplus_aod.o \
+	../oplus/oplus_ffl.o \
+	../oplus/oplus_display_panel.o \
+	../oplus/oplus_display_panel_power.o \
+	../oplus/oplus_display_panel_seed.o \
+	../oplus/oplus_display_panel_common.o \
+	../oplus/oplus_display_panel_hbm.o \
+	../oplus/oplus_display_esd.o \
+	../oplus/oplus_bl.o \
+	../oplus/oplus_adfr.o

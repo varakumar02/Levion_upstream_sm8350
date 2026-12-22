@@ -551,8 +551,6 @@ struct sde_line_insertion_param {
  * @cwb_enc_mask  : encoder mask populated during atomic_check if CWB is enabled
  * @cached_cwb_enc_mask  : cached encoder mask populated during atomic_check if CWB is enabled
  * @dim_layer: Dim layer configs
- * @fod_dim_layer: Kernel-managed OnePlus fingerprint dim layer
- * @fod_pressed: Fingerprint illumination plane is visible in this commit
  * @num_ds: Number of destination scalers to be configured
  * @num_ds_enabled: Number of destination scalers enabled
  * @ds_cfg: Destination scaler config
@@ -592,8 +590,6 @@ struct sde_crtc_state {
 	uint32_t cwb_enc_mask;
 	uint32_t cached_cwb_enc_mask;
 	struct sde_hw_dim_layer dim_layer[SDE_MAX_DIM_LAYERS];
-	struct sde_hw_dim_layer fod_dim_layer;
-	bool fod_pressed;
 	uint32_t num_ds;
 	uint32_t num_ds_enabled;
 	struct sde_hw_ds_cfg ds_cfg[SDE_MAX_DS_COUNT];
@@ -611,6 +607,13 @@ struct sde_crtc_state {
 	bool cont_splash_populated;
 	struct sde_line_insertion_param line_insertion;
 	bool hwfence_in_fences_set;
+#ifdef OPLUS_BUG_STABILITY
+	bool fingerprint_mode;
+	bool fingerprint_pressed;
+	bool fingerprint_defer_sync;
+	struct sde_hw_dim_layer *fingerprint_dim_layer;
+	bool aod_skip_pcc;
+#endif
 };
 
 enum sde_crtc_irq_state {
@@ -1117,6 +1120,10 @@ void sde_crtc_misr_setup(struct drm_crtc *crtc, bool enable, u32 frame_count);
  */
 void sde_crtc_get_misr_info(struct drm_crtc *crtc,
 		struct sde_crtc_misr_info *crtc_misr_info);
+
+#ifdef OPLUS_BUG_STABILITY
+struct sde_kms *_sde_crtc_get_kms_(struct drm_crtc *crtc);
+#endif
 
 /**
  * sde_crtc_set_bpp - set src and target bpp values

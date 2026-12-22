@@ -10,6 +10,12 @@
 
 #define DEMURAV1_CFG0_PARAM4_MASK 5
 #define DEMURAV2_CFG0_PARAM4_MASK 7
+#ifdef OPLUS_BUG_STABILITY
+#include "sde_connector.h"
+#include "../dsi/dsi_display.h"
+extern struct dc_apollo_pcc_sync dc_apollo;
+extern struct dsi_display *get_main_display(void);
+#endif
 
 static int sde_write_3d_gamut(struct sde_hw_blk_reg_map *hw,
 		struct drm_msm_3d_gamut *payload, u32 base,
@@ -209,6 +215,10 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 	struct drm_msm_pcc_coeff *coeffs = NULL;
 	int i = 0;
 	u32 base = 0;
+#ifdef OPLUS_BUG_STABILITY
+	static struct drm_msm_pcc *pcc_cfg_last;
+	struct dsi_display *display = get_main_display();
+#endif
 
 	if (!ctx || !cfg) {
 		DRM_ERROR("invalid param ctx %pK cfg %pK\n", ctx, cfg);
@@ -228,6 +238,10 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 	}
 
 	pcc_cfg = hw_cfg->payload;
+#ifdef OPLUS_BUG_STABILITY
+	if (pcc_cfg)
+		dc_apollo.pcc_current = pcc_cfg->r.r;
+#endif
 
 	for (i = 0; i < PCC_NUM_PLANES; i++) {
 		base = ctx->cap->sblk->pcc.base + (i * sizeof(u32));
@@ -275,6 +289,22 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 	}
 
 	SDE_REG_WRITE(&ctx->hw, ctx->cap->sblk->pcc.base, PCC_EN);
+#ifdef OPLUS_BUG_STABILITY
+	if (display != NULL && display->panel != NULL) {
+		if (display->panel->oplus_priv.dc_apollo_sync_enable) {
+			mutex_lock(&dc_apollo.lock);
+			if (pcc_cfg_last && pcc_cfg) {
+				pr_err("pcc(%d,%d)\n", dc_apollo.pcc_current, dc_apollo.pcc_last);
+				if (dc_apollo.pcc_last != dc_apollo.pcc_current) {
+					dc_apollo.pcc_last = dc_apollo.pcc_current;
+					dc_apollo.dc_pcc_updated = 1;
+				}
+			}
+			pcc_cfg_last = pcc_cfg;
+			mutex_unlock(&dc_apollo.lock);
+		}
+	}
+#endif
 }
 
 void sde_setup_dspp_ltm_threshv1(struct sde_hw_dspp *ctx, void *cfg)

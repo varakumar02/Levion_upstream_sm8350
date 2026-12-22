@@ -23,6 +23,13 @@
 #include "dsi_pwr.h"
 #include "dsi_parser.h"
 #include "msm_drv.h"
+#ifdef OPLUS_BUG_STABILITY
+#include "oplus_dsi_support.h"
+struct oplus_brightness_alpha {
+	u32 brightness;
+	u32 alpha;
+};
+#endif /*OPLUS_BUG_STABILITY*/
 
 #define MAX_BL_LEVEL 4096
 #define MAX_BL_SCALE_LEVEL 1024
@@ -116,6 +123,10 @@ struct dsi_pinctrl_info {
 	struct pinctrl_state *active;
 	struct pinctrl_state *suspend;
 	struct pinctrl_state *pwm_pin;
+#ifdef OPLUS_BUG_STABILITY
+	struct pinctrl_state *te1_active;
+	struct pinctrl_state *te1_suspend;
+#endif
 };
 
 struct dsi_panel_phy_props {
@@ -133,12 +144,20 @@ struct dsi_backlight_config {
 	u32 brightness_max_level;
 	/* current brightness value */
 	u32 brightness;
+#ifdef OPLUS_BUG_STABILITY
+	u32 bl_normal_max_level;
+	u32 brightness_normal_max_level;
+	u32 brightness_default_level;
+	u32 bl_hbm_min_level;
+#endif /* OPLUS_BUG_STABILITY */
 	u32 bl_level;
+#ifdef OPLUS_BUG_STABILITY
+	u32 oplus_raw_bl;
+#endif /* OPLUS_BUG_STABILITY */
+
 	u32 bl_scale;
 	u32 bl_scale_sv;
 	bool bl_inverted_dbv;
-	bool amb670_curve;
-	bool fod_session;
 	/* digital dimming backlight LUT */
 	struct drm_property_blob *dimming_bl_lut;
 	u32 dimming_min_bl;
@@ -171,11 +190,15 @@ struct dsi_panel_reset_config {
 	int reset_gpio;
 	int disp_en_gpio;
 	int lcd_mode_sel_gpio;
-	int panel_vout_gpio;
 	int vsync_switch_gpio;
 	bool vsync_switch_compatibility;
 	bool adfr_vsync_mux;
 	u32 mode_sel_state;
+#ifdef OPLUS_BUG_STABILITY
+	int panel_vout_gpio;
+	int panel_vddr_aod_en_gpio;
+	int panel_ddic_en_gpio;
+#endif
 };
 
 enum esd_check_status_mode {
@@ -198,7 +221,55 @@ struct drm_panel_esd_config {
 	u8 *return_buf;
 	u8 *status_buf;
 	u32 groups;
+#ifdef OPLUS_BUG_STABILITY
+	struct workqueue_struct *err_workq;
+	struct work_struct err_handler_work;
+	bool esd_err_flag_enabled;
+	int err_flag_gpio;
+	int err_tirgger_polarity;
+	bool esd_check_flag_enabled;
+#endif
 };
+
+#ifdef OPLUS_BUG_STABILITY
+struct dsi_panel_oplus_privite {
+	const char *vendor_name;
+	const char *manufacture_name;
+	bool skip_mipi_last_cmd;
+	bool is_pxlw_iris5;
+	struct oplus_brightness_alpha *bl_remap;
+	int bl_remap_count;
+	bool is_osc_support;
+	u32 osc_clk_mode0_rate;
+	u32 osc_clk_mode1_rate;
+	bool first_bl_on;
+	bool pre_bl_delay_enabled;
+	u32 pre_bl_delay_ms;
+	bool dp_support;
+	bool cabc_enabled;
+	u32 cabc_status;
+	bool dre_enabled;
+	// Add for apollo support
+	bool is_apollo_support;
+	u32 sync_brightness_level;
+	bool dc_apollo_sync_enable;
+	u32 dc_apollo_sync_brightness_level;
+	u32 dc_apollo_sync_brightness_level_pcc;
+	u32 dc_apollo_sync_brightness_level_pcc_min;
+/********************************************
+	fp_type usage:
+	bit(0):lcd capacitive fingerprint(aod/fod are not supported)
+	bit(1):oled capacitive fingerprint(only support aod)
+	bit(2):optical fingerprint old solution(dim layer and pressed icon are controlled by kernel)
+	bit(3):optical fingerprint new solution(dim layer and pressed icon are not controlled by kernel)
+	bit(4):local hbm
+	bit(5):pressed icon brightness adaptive
+	bit(6):ultrasonic fingerprint
+	bit(7):ultra low power aod
+********************************************/
+	u32 fp_type;
+};
+#endif /* OPLUS_BUG_STABILITY */
 
 struct dsi_panel_spr_info {
 	bool enable;
@@ -237,9 +308,6 @@ struct dsi_panel {
 	enum dsi_op_mode panel_mode;
 	bool panel_mode_switch_enabled;
 	bool poms_align_vsync;
-	bool adfr_pre_switch;
-	bool adfr_vsync_restore_pending;
-	u32 adfr_active_width;
 
 	struct dsi_dfps_capabilities dfps_caps;
 	struct dsi_dyn_clk_caps dyn_clk_caps;
@@ -267,16 +335,6 @@ struct dsi_panel {
 	atomic_t esd_recovery_pending;
 
 	bool panel_initialized;
-	bool post_on_backlight_pending;
-	bool amb670_id2_sampled;
-	bool amb670_setup_pending;
-	bool amb670_global_hbm;
-	u8 amb670_hbm_delay_updates;
-	u8 amb670_id2;
-	bool fingerprint_hbm;
-	bool fingerprint_hbm_aod;
-	bool fingerprint_hbm_release_pending;
-	bool sunlight_hbm;
 	bool te_using_watchdog_timer;
 	struct dsi_qsync_capabilities qsync_caps;
 	struct dsi_avr_capabilities avr_caps;
@@ -287,19 +345,42 @@ struct dsi_panel {
 	struct dsi_panel_spr_info spr_info;
 
 	bool sync_broadcast_en;
+#ifdef OPLUS_BUG_STABILITY
+	bool is_hbm_enabled;
+	/* Fix aod flash problem */
+	bool need_power_on_backlight;
+	struct oplus_brightness_alpha *ba_seq;
+	struct oplus_brightness_alpha *dc_ba_seq;
+	int ba_count;
+	int dc_ba_count;
+	struct dsi_panel_oplus_privite oplus_priv;
+	int panel_id2;
+	atomic_t esd_pending;
+#endif
 	u32 dsc_count;
 	u32 lm_count;
 #if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	bool is_secondary;
 	bool iris_active;
 #endif
 
 	int panel_test_gpio;
 	int power_mode;
-	bool aod_low_light;
+#if defined(OPLUS_FEATURE_PXLW_IRIS5)
+	bool is_secondary;
+#endif
 	enum dsi_panel_physical_type panel_type;
 
 	struct dsi_panel_ops panel_ops;
+
+#ifdef OPLUS_BUG_STABILITY
+	int vsync_switch_gpio;
+	int vsync_switch_gpio_level;
+	bool vsync_switch_pending;
+	bool force_te_vsync;
+	bool need_vsync_switch;
+	u32 cur_h_active;
+	struct mutex panel_tx_lock;
+#endif /*OPLUS_BUG_STABILITY*/
 };
 
 static inline bool dsi_panel_ulps_feature_enabled(struct dsi_panel *panel)
@@ -363,8 +444,11 @@ int dsi_panel_get_dfps_caps(struct dsi_panel *panel,
 
 int dsi_panel_pre_prepare(struct dsi_panel *panel);
 
-int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode);
-void dsi_panel_restore_adfr_vsync(struct dsi_panel *panel);
+int dsi_panel_set_lp1(struct dsi_panel *panel);
+
+int dsi_panel_set_lp2(struct dsi_panel *panel);
+
+int dsi_panel_set_nolp(struct dsi_panel *panel);
 int dsi_panel_apply_aod_light_mode(struct dsi_panel *panel);
 
 int dsi_panel_prepare(struct dsi_panel *panel);
@@ -372,10 +456,6 @@ int dsi_panel_prepare(struct dsi_panel *panel);
 int dsi_panel_enable(struct dsi_panel *panel);
 
 int dsi_panel_post_enable(struct dsi_panel *panel);
-int dsi_panel_post_on_backlight(struct dsi_panel *panel);
-void dsi_panel_apply_amb670_setup(struct dsi_panel *panel);
-int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 level);
-int dsi_panel_send_sunlight_hbm(struct dsi_panel *panel, bool enabled);
 
 int dsi_panel_pre_disable(struct dsi_panel *panel);
 
@@ -438,4 +518,9 @@ int dsi_panel_create_cmd_packets(const char *data, u32 length, u32 count,
 void dsi_panel_destroy_cmd_packets(struct dsi_panel_cmd_set *set);
 
 void dsi_panel_dealloc_cmd_packets(struct dsi_panel_cmd_set *set);
+
+#ifdef OPLUS_BUG_STABILITY
+int dsi_panel_tx_cmd_set(struct dsi_panel *panel,
+			   enum dsi_cmd_set_type type);
+#endif
 #endif /* _DSI_PANEL_H_ */

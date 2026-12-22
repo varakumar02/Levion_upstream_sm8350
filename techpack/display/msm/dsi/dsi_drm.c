@@ -16,6 +16,9 @@
 #include "sde_dbg.h"
 #include "msm_drv.h"
 #include "sde_encoder.h"
+#ifdef OPLUS_BUG_STABILITY
+#include "oplus_adfr.h"
+#endif
 
 #define to_dsi_bridge(x)     container_of((x), struct dsi_bridge, base)
 #define to_dsi_state(x)      container_of((x), struct dsi_connector_state, base)
@@ -130,7 +133,28 @@ void dsi_convert_to_drm_mode(const struct dsi_display_mode *dsi_mode,
 	else if (dsi_mode->panel_mode_caps == DSI_OP_VIDEO_MODE)
 		drm_mode->flags |= DRM_MODE_FLAG_LEGACY_DSI_VIDEO;
 
+#ifdef OPLUS_BUG_STABILITY
+	/*
+	 * OnePlus mode names: width first (init.qcom.early_boot.sh reads it from
+	 * /sys/class/drm/card0-DSI-1/modes), then refresh, vsync source for ADFR.
+	 */
+	{
+		bool video_mode = !!(dsi_mode->panel_mode_caps & DSI_OP_VIDEO_MODE);
+
+		if (oplus_adfr_is_support())
+			snprintf(drm_mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%dx%d%sx%d",
+				 drm_mode->hdisplay, drm_mode->vdisplay,
+				 drm_mode_vrefresh(drm_mode), dsi_mode->vsync_source,
+				 video_mode ? "vid" : "cmd", drm_mode->clock);
+		else
+			snprintf(drm_mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%dx%d%s",
+				 drm_mode->hdisplay, drm_mode->vdisplay,
+				 drm_mode_vrefresh(drm_mode), drm_mode->clock,
+				 video_mode ? "vid" : "cmd");
+	}
+#else
 	drm_mode_set_name(drm_mode);
+#endif
 }
 
 static void dsi_convert_to_msm_mode(const struct dsi_display_mode *dsi_mode,
@@ -540,6 +564,12 @@ static bool dsi_bridge_mode_fixup(struct drm_bridge *bridge,
 		DSI_ERR("[%s] failed to update bit clock\n", display->name);
 		return false;
 	}
+#ifdef OPLUS_BUG_STABILITY
+	/* add vsync spurce info from panel_dsi_mode to dsi_mode */
+	if (oplus_adfr_is_support()) {
+		dsi_mode.vsync_source = panel_dsi_mode->vsync_source;
+	}
+#endif
 
 	rc = dsi_display_validate_mode(c_bridge->display, &dsi_mode,
 			DSI_VALIDATE_FLAG_ALLOW_ADJUST);
@@ -553,6 +583,10 @@ static bool dsi_bridge_mode_fixup(struct drm_bridge *bridge,
 		DSI_ERR("[%s] failed to validate dsi bridge mode.\n", display->name);
 		return false;
 	}
+#ifdef OPLUS_BUG_STABILITY
+	if (display->is_cont_splash_enabled)
+		dsi_mode.dsi_mode_flags &= ~DSI_MODE_FLAG_DMS;
+#endif /* OPLUS_BUG_STABILITY */
 
 	/* Reject seamless transition when active changed */
 	if (crtc_state->active_changed &&
@@ -1404,10 +1438,6 @@ int dsi_conn_post_kickoff(struct drm_connector *connector,
 		display_for_each_ctrl(i, display)
 			dsi_ctrl_setup_avr(display->ctrl[i].ctrl, enable);
 	}
-
-	if (READ_ONCE(display->panel->adfr_vsync_restore_pending) &&
-	    !sde_encoder_wait_for_event(encoder, MSM_ENC_TX_COMPLETE))
-		dsi_panel_restore_adfr_vsync(display->panel);
 
 	return 0;
 }

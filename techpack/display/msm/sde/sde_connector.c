@@ -22,6 +22,27 @@
 #include "sde_vm.h"
 #include <drm/drm_probe_helper.h>
 #include <linux/version.h>
+#ifdef OPLUS_BUG_STABILITY
+#include "oplus_display_private_api.h"
+#include "oplus_dc_diming.h"
+#include <linux/sched.h>
+#endif
+#ifdef OPLUS_BUG_STABILITY
+#include "oplus_adfr.h"
+#endif
+#ifdef OPLUS_BUG_STABILITY
+#include "sde_trace.h"
+extern struct oplus_apollo_bk apollo_bk;
+extern int backlight_smooth_enable;
+static DEFINE_SPINLOCK(g_bk_lock);
+#endif
+
+#ifdef OPLUS_BUG_STABILITY
+#define MSM_BOOT_MODE_FACTORY 3
+#include <linux/list.h>
+#include <linux/list_sort.h>
+#include <drm/drm_modes.h>
+#endif
 
 #define BL_NODE_NAME_SIZE 32
 #define HDR10_PLUS_VSIF_TYPE_CODE      0x81
@@ -92,6 +113,10 @@ static const struct drm_prop_enum_list e_bpp_mode[] = {
 	{MSM_DISPLAY_PIXEL_FORMAT_RGB101010, "dsi_30bpp"},
 };
 
+#ifdef OPLUS_BUG_STABILITY
+extern int oplus_debug_max_brightness;
+extern int oplus_seed_backlight;
+#endif
 static void sde_dimming_bl_notify(struct sde_connector *conn, struct dsi_backlight_config *config)
 {
 	struct drm_event event;
@@ -122,9 +147,22 @@ static void sde_dimming_bl_notify(struct sde_connector *conn, struct dsi_backlig
 		  bl_info.bl_scale_sv, bl_info.min_bl, bl_info.status);
 	msm_mode_object_event_notify(&conn->base.base, conn->base.dev, &event, (u8 *)&bl_info);
 }
+#ifdef OPLUS_BUG_STABILITY
+extern bool is_spread_backlight(struct dsi_display *display, int level);
+extern void update_pending_backlight(struct dsi_display *display, int level);
+extern int get_boot_mode(void);
+struct dc_apollo_pcc_sync dc_apollo;
+EXPORT_SYMBOL(dc_apollo);
+extern int dc_apollo_enable;
+extern int oplus_backlight_wait_vsync(struct drm_encoder *drm_enc);
+extern int dc_apollo_sync_hbmon(struct dsi_display *display);
+#endif
 
 static int sde_backlight_device_update_status(struct backlight_device *bd)
 {
+#ifdef OPLUS_BUG_STABILITY
+	struct dsi_display *dsi_display;
+#endif
 	int brightness;
 	struct dsi_display *display;
 	struct sde_connector *c_conn = bl_get_data(bd);
@@ -139,6 +177,10 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		return -EINVAL;
 	}
 
+#ifdef OPLUS_BUG_STABILITY
+	SDE_ATRACE_BEGIN("sde_backlight_device_update_status");
+#endif
+
 	brightness = bd->props.brightness;
 
 	if ((bd->props.power != FB_BLANK_UNBLANK) ||
@@ -147,15 +189,60 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		brightness = 0;
 
 	display = (struct dsi_display *) c_conn->display;
+#ifdef OPLUS_BUG_STABILITY
+	dsi_display = display;
+#endif
 	if (brightness > display->panel->bl_config.brightness_max_level)
 		brightness = display->panel->bl_config.brightness_max_level;
 	if (brightness > c_conn->thermal_max_brightness)
 		brightness = c_conn->thermal_max_brightness;
+#ifdef OPLUS_BUG_STABILITY
+	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI)
+		dsi_display->panel->bl_config.oplus_raw_bl = brightness;
+#endif /*OPLUS_BUG_STABILITY*/
 
 	display->panel->bl_config.brightness = brightness;
+#ifndef OPLUS_BUG_STABILITY
 	/* map UI brightness into driver backlight level with rounding */
 	bl_lvl = mult_frac(brightness, display->panel->bl_config.bl_max_level,
 			display->panel->bl_config.brightness_max_level);
+#else
+	if (oplus_debug_max_brightness) {
+		bl_lvl = mult_frac(brightness, oplus_debug_max_brightness,
+			display->panel->bl_config.brightness_max_level);
+    } else if (brightness == 0) {
+        bl_lvl = 0;
+    } else {
+        if (display->panel->oplus_priv.bl_remap && display->panel->oplus_priv.bl_remap_count) {
+            int i = 0;
+            int count = display->panel->oplus_priv.bl_remap_count;
+            struct oplus_brightness_alpha *lut = display->panel->oplus_priv.bl_remap;
+
+            for (i = 0; i < display->panel->oplus_priv.bl_remap_count; i++) {
+                if (display->panel->oplus_priv.bl_remap[i].brightness >= brightness)
+                    break;
+            }
+
+            if (i == 0)
+                bl_lvl = lut[0].alpha;
+            else if (i == count)
+                bl_lvl = lut[count - 1].alpha;
+            else
+                bl_lvl = interpolate(brightness, lut[i-1].brightness,
+                        lut[i].brightness, lut[i-1].alpha,
+                        lut[i].alpha);
+        } else if (brightness > display->panel->bl_config.brightness_normal_max_level) {
+			bl_lvl = interpolate(brightness,
+					display->panel->bl_config.brightness_normal_max_level,
+					display->panel->bl_config.brightness_max_level,
+					display->panel->bl_config.bl_normal_max_level,
+					display->panel->bl_config.bl_max_level);
+		} else {
+			bl_lvl = mult_frac(brightness, display->panel->bl_config.bl_normal_max_level,
+					display->panel->bl_config.brightness_normal_max_level);
+		}
+	}
+#endif
 
 	if (!bl_lvl && brightness)
 		bl_lvl = 1;
@@ -172,6 +259,7 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		goto done;
 	}
 
+#ifndef OPLUS_BUG_STABILITY
 	if (c_conn->ops.set_backlight) {
 		/* skip notifying user space if bl is 0 */
 		if (brightness != 0) {
@@ -192,7 +280,76 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		}
 		c_conn->unset_bl_level = 0;
 	}
+#else
+	// Add for apollo to cache brightness
+	if (c_conn->ops.set_backlight) {
+		/* skip notifying user space if bl is 0 */
+		if (brightness != 0) {
+			event.type = DRM_EVENT_SYS_BACKLIGHT;
+			event.length = sizeof(u32);
+			msm_mode_object_event_notify(&c_conn->base.base,
+				c_conn->base.dev, &event, (u8 *)&brightness);
+		}
 
+		if (dsi_display->panel->oplus_priv.is_apollo_support && backlight_smooth_enable) {
+			//#ifdef OPLUS_BUG_STABILITY
+			if ((MSM_BOOT_MODE_FACTORY != get_boot_mode()) && (is_spread_backlight(dsi_display, bl_lvl)) && !dc_apollo_sync_hbmon(dsi_display)) {
+			//#endif
+				if (dsi_display->panel->oplus_priv.dc_apollo_sync_enable) {
+					if ((dsi_display->panel->bl_config.bl_level >= dsi_display->panel->oplus_priv.sync_brightness_level
+						&& dsi_display->panel->bl_config.bl_level < dsi_display->panel->oplus_priv.dc_apollo_sync_brightness_level)
+						|| dsi_display->panel->bl_config.bl_level == 4) {
+						if (bl_lvl == dsi_display->panel->oplus_priv.dc_apollo_sync_brightness_level
+							/*&& dc_apollo_enable*/
+							&& dc_apollo.pcc_last >= dsi_display->panel->oplus_priv.dc_apollo_sync_brightness_level_pcc) {
+							rc = wait_event_timeout(dc_apollo.bk_wait, dc_apollo.dc_pcc_updated, msecs_to_jiffies(17));
+							if (!rc) {
+								pr_err("dc wait timeout\n");
+							}
+							else {
+								oplus_backlight_wait_vsync(c_conn->encoder);
+							}
+							dc_apollo.dc_pcc_updated = 0;
+						}
+					}
+					else if (dsi_display->panel->bl_config.bl_level < dsi_display->panel->oplus_priv.sync_brightness_level
+							&& dsi_display->panel->bl_config.bl_level > 4) {
+						if (bl_lvl == dsi_display->panel->oplus_priv.dc_apollo_sync_brightness_level
+							/*&& dc_apollo_enable*/
+							&& dc_apollo.pcc_last >= dsi_display->panel->oplus_priv.dc_apollo_sync_brightness_level_pcc_min) {
+							rc = wait_event_timeout(dc_apollo.bk_wait, dc_apollo.dc_pcc_updated, msecs_to_jiffies(17));
+							if (!rc) {
+								pr_err("dc wait timeout\n");
+							}
+							else {
+								oplus_backlight_wait_vsync(c_conn->encoder);
+							}
+							dc_apollo.dc_pcc_updated = 0;
+						}
+					}
+				}
+				spin_lock(&g_bk_lock);
+				update_pending_backlight(dsi_display, bl_lvl);
+				spin_unlock(&g_bk_lock);
+			} else {
+				spin_lock(&g_bk_lock);
+				update_pending_backlight(dsi_display, bl_lvl);
+				spin_unlock(&g_bk_lock);
+				rc = c_conn->ops.set_backlight(&c_conn->base,
+				c_conn->display, bl_lvl);
+				c_conn->unset_bl_level = 0;
+			}
+		} else {
+			rc = c_conn->ops.set_backlight(&c_conn->base,
+					c_conn->display, bl_lvl);
+			c_conn->unset_bl_level = 0;
+		}
+	}
+#endif
+
+#ifdef OPLUS_BUG_STABILITY
+	SDE_ATRACE_END("sde_backlight_device_update_status");
+#endif
 done:
 	sde_vm_unlock(sde_kms);
 
@@ -252,7 +409,14 @@ static int sde_backlight_setup(struct sde_connector *c_conn,
 	props.type = BACKLIGHT_RAW;
 	props.power = FB_BLANK_UNBLANK;
 	props.max_brightness = bl_config->brightness_max_level;
+#ifndef OPLUS_BUG_STABILITY
 	props.brightness = bl_config->brightness_max_level;
+#else
+	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI)
+		props.brightness = bl_config->brightness_default_level;
+	else
+		props.brightness = bl_config->brightness_max_level;
+#endif /* OPLUS_BUG_STABILITY */
 	snprintf(bl_node_name, BL_NODE_NAME_SIZE, "panel%u-backlight",
 							display_count);
 	c_conn->bl_device = backlight_device_register(bl_node_name, dev->dev, c_conn,
@@ -264,6 +428,12 @@ static int sde_backlight_setup(struct sde_connector *c_conn,
 		return -ENODEV;
 	}
 	c_conn->thermal_max_brightness = bl_config->brightness_max_level;
+#ifdef OPLUS_BUG_STABILITY
+		if (display->panel->oplus_priv.dc_apollo_sync_enable) {
+			init_waitqueue_head(&dc_apollo.bk_wait);
+			mutex_init(&dc_apollo.lock);
+		}
+#endif
 
 	/**
 	 * In TVM, thermal cooling device is not enabled. Registering with dummy
@@ -808,6 +978,9 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 	struct dsi_display *dsi_display;
 	struct dsi_backlight_config *bl_config;
 	int rc = 0;
+#ifdef OPLUS_BUG_STABILITY
+	struct backlight_device *bd;
+#endif /* OPLUS_BUG_STABILITY */
 
 	if (!c_conn) {
 		SDE_ERROR("Invalid params sde_connector null\n");
@@ -828,8 +1001,20 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 	bl_config->bl_scale_sv = c_conn->bl_scale_sv > SV_BL_SCALE_CAP ?
 			SV_BL_SCALE_CAP : c_conn->bl_scale_sv;
 
+#ifdef OPLUS_BUG_STABILITY
+	bd = c_conn->bl_device;
+	if (!bd) {
+		SDE_ERROR("Invalid params backlight_device null\n");
+		return -EINVAL;
+	}
+
+	mutex_lock(&bd->update_lock);
+#endif /* OPLUS_BUG_STABILITY */
 	if (!c_conn->allow_bl_update) {
 		c_conn->unset_bl_level = bl_config->bl_level;
+#ifdef OPLUS_BUG_STABILITY
+		mutex_unlock(&bd->update_lock);
+#endif /* OPLUS_BUG_STABILITY */
 		return 0;
 	}
 
@@ -853,8 +1038,20 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 
 	c_conn->unset_bl_level = 0;
 
+#ifdef OPLUS_BUG_STABILITY
+	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI)
+		mutex_unlock(&bd->update_lock);
+#endif /* OPLUS_BUG_STABILITY */
+
 	return rc;
 }
+#ifdef OPLUS_BUG_STABILITY
+int _sde_connector_update_bl_scale_(struct sde_connector *c_conn)
+{
+	return _sde_connector_update_bl_scale(c_conn);
+}
+EXPORT_SYMBOL(_sde_connector_update_bl_scale_);
+#endif
 
 static void sde_connector_set_colorspace(struct sde_connector *c_conn)
 {
@@ -894,6 +1091,18 @@ void sde_connector_set_qsync_params(struct drm_connector *connector)
 					c_conn->qsync_mode, qsync_propval);
 			c_conn->qsync_updated = true;
 			c_conn->qsync_mode = qsync_propval;
+#ifdef OPLUS_BUG_STABILITY
+			if (oplus_adfr_is_support()) {
+				if (c_conn->qsync_mode == SDE_RM_QSYNC_DISABLED) {
+					/* qsync disable need change min fps */
+					c_conn->qsync_curr_dynamic_min_fps = 0;
+					c_conn->qsync_deferred_window_status = SET_WINDOW_IMMEDIATELY;
+				} else {
+					/* qsync enable no need change window */
+					c_conn->qsync_dynamic_min_fps = 0;
+				}
+			}
+#endif
 		}
 	}
 
@@ -911,6 +1120,39 @@ void sde_connector_set_qsync_params(struct drm_connector *connector)
 			c_conn->ept_fps = ept_fps;
 		}
 	}
+#ifdef OPLUS_BUG_STABILITY
+	if (oplus_adfr_is_support()) {
+		/*
+		prop_dirty = msm_property_is_dirty(&c_conn->property_info,
+						&c_state->property_state,
+						CONNECTOR_PROP_QSYNC_MIN_FPS);
+		*/
+		prop_dirty = oplus_adfr_qsync_mode_minfps_is_updated();
+		if (prop_dirty) {
+			/*
+			qsync_propval = sde_connector_get_property(c_conn->base.state,
+							CONNECTOR_PROP_QSYNC_MIN_FPS);
+			*/
+			qsync_propval = oplus_adfr_get_qsync_mode_minfps();
+			if (oplus_adfr_has_auto_mode(qsync_propval)) {
+				SDE_DEBUG("kVRR updated for auto mode %08X\n", qsync_propval);
+			} else {
+				if (qsync_propval != c_conn->qsync_dynamic_min_fps) {
+					SDE_INFO("kVRR updated qsync min fps %d -> %d\n",
+							c_conn->qsync_dynamic_min_fps, qsync_propval);
+					c_conn->qsync_updated = true;
+					c_conn->qsync_curr_dynamic_min_fps = qsync_propval;
+					if (qsync_propval == 0) {
+						/* closing window immediately when qsync off */
+						c_conn->qsync_deferred_window_status = SET_WINDOW_IMMEDIATELY;
+					} else {
+						c_conn->qsync_deferred_window_status = DEFERRED_WINDOW_START;
+					}
+				}
+			}
+		}
+	}
+#endif
 }
 
 void sde_connector_complete_qsync_commit(struct drm_connector *conn,
@@ -1053,14 +1295,21 @@ int sde_connector_pre_kickoff(struct drm_connector *connector)
 		display->queue_cmd_waits = true;
 
 	rc = _sde_connector_update_dirty_properties(connector);
+#ifdef OPLUS_BUG_STABILITY
+	/* Fix low light because of sync_ panel_brightness flash problem */
+	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
+		display = (struct dsi_display *)c_conn->display;
+		if(display && display->panel && display->panel->oplus_priv.vendor_name) {
+			if ((!strcmp(display->panel->oplus_priv.vendor_name, "AMB655X")) || (!strcmp(display->panel->oplus_priv.vendor_name, "AMB670YF01")) || (!strcmp(display->panel->oplus_priv.vendor_name, "AMS662ZS01"))) {
+				rc = sde_connector_update_hbm(connector);
+			}
+		}
+	}
+#endif /* OPLUS_BUG_STABILITY */
 	if (rc) {
 		SDE_EVT32(connector->base.id, SDE_EVTLOG_ERROR);
 		goto end;
 	}
-
-	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI && c_state->base.crtc &&
-	    !to_sde_crtc_state(c_state->base.crtc->state)->fod_dim_layer.rect.w)
-		oplus_fod_commit_release(display);
 
 	if (!c_conn->ops.pre_kickoff)
 		return 0;
@@ -1105,6 +1354,11 @@ int sde_connector_prepare_commit(struct drm_connector *connector)
 	if (c_conn->qsync_updated) {
 		params.qsync_mode = c_conn->qsync_mode;
 		params.qsync_update = true;
+#ifdef OPLUS_BUG_STABILITY
+		if (oplus_adfr_is_support()) {
+			params.qsync_dynamic_min_fps = c_conn->qsync_curr_dynamic_min_fps;
+		}
+#endif
 	}
 
 	rc = c_conn->ops.prepare_commit(c_conn->display, &params);
@@ -1870,6 +2124,24 @@ static int sde_connector_atomic_set_property(struct drm_connector *connector,
 			}
 		}
 		break;
+#ifdef OPLUS_BUG_STABILITY
+	case CONNECTOR_PROP_QSYNC_MIN_FPS:
+		if (oplus_adfr_is_support()) {
+			SDE_DEBUG("kVRR set qsync minfps dirty with %llu[%08X]\n", val, val);
+
+			/* minfps maybe disappear after state change, so handle it early */
+			if (oplus_adfr_handle_auto_mode(val)) {
+				SDE_DEBUG("kVRR updated auto mode %08X\n", val);
+			} else {
+				oplus_adfr_handle_qsync_mode_minfps(val);
+				SDE_DEBUG("kVRR updated qsync mode minfps %08X\n", val);
+			}
+
+			msm_property_set_dirty(&c_conn->property_info,
+					&c_state->property_state, idx);
+		}
+		break;
+#endif
 	default:
 		break;
 	}
@@ -2629,6 +2901,36 @@ static void sde_connector_early_unregister(struct drm_connector *connector)
 	/* debugfs under connector->debugfs are deleted by drm_debugfs */
 }
 
+#ifdef OPLUS_BUG_STABILITY
+static int drm_mode_compare_for_adfr(void *priv, const struct list_head *lh_a, const struct list_head *lh_b)
+{
+	struct drm_display_mode *a = list_entry(lh_a, struct drm_display_mode, head);
+	struct drm_display_mode *b = list_entry(lh_b, struct drm_display_mode, head);
+	int diff;
+
+	diff = ((b->type & DRM_MODE_TYPE_PREFERRED) != 0) -
+		((a->type & DRM_MODE_TYPE_PREFERRED) != 0);
+	if (diff)
+		return diff;
+	diff = a->hdisplay * a->vdisplay - b->hdisplay * b->vdisplay;
+	if (diff)
+		return diff;
+
+	diff = drm_mode_vrefresh(a) - drm_mode_vrefresh(b);
+	if (diff)
+		return diff;
+
+	diff = b->clock - a->clock;
+	return diff;
+}
+
+static void drm_mode_sort_for_adfr(struct list_head *mode_list)
+{
+	list_sort(NULL, mode_list, drm_mode_compare_for_adfr);
+}
+#endif
+
+
 static int sde_connector_fill_modes(struct drm_connector *connector,
 		uint32_t max_width, uint32_t max_height)
 {
@@ -2645,6 +2947,9 @@ static int sde_connector_fill_modes(struct drm_connector *connector,
 			max_width, max_height);
 
 	sde_conn->max_mode_width = sde_conn_get_max_mode_width(connector);
+	#ifdef OPLUS_BUG_STABILITY
+	drm_mode_sort_for_adfr(&connector->modes);
+	#endif
 
 	if (sde_conn->ops.set_allowed_mode_switch)
 		sde_conn->ops.set_allowed_mode_switch(connector,
@@ -3276,6 +3581,14 @@ static int _sde_connector_install_properties(struct drm_device *dev,
 		msm_property_install_enum(&c_conn->property_info, "dsc_mode", 0,
 			0, e_dsc_mode, ARRAY_SIZE(e_dsc_mode), 0, CONNECTOR_PROP_DSC_MODE);
 
+#ifdef OPLUS_BUG_STABILITY
+		/* add qsync min fps prop when DPU support and ADFR support */
+		if (test_bit(SDE_FEATURE_QSYNC, sde_kms->catalog->features) &&
+		    oplus_adfr_is_support())
+			msm_property_install_range(&c_conn->property_info, "qsync_min_fps",
+					0x0, 0, ~0, 0, CONNECTOR_PROP_QSYNC_MIN_FPS);
+#endif
+
 		if (dsi_display && dsi_display->panel &&
 			display_info->capabilities & MSM_DISPLAY_CAP_CMD_MODE &&
 			display_info->capabilities & MSM_DISPLAY_CAP_VID_MODE)
@@ -3306,6 +3619,10 @@ static int _sde_connector_install_properties(struct drm_device *dev,
 		msm_property_install_enum(&c_conn->property_info, "frame_trigger_mode",
 			0, 0, e_frame_trigger_mode, ARRAY_SIZE(e_frame_trigger_mode), 0,
 			CONNECTOR_PROP_CMD_FRAME_TRIGGER_MODE);
+#ifdef OPLUS_BUG_STABILITY
+	msm_property_install_range(&c_conn->property_info,"CONNECTOR_CUST",
+		0x0, 0, INT_MAX, 0, CONNECTOR_PROP_CUSTOM);
+#endif
 
 	msm_property_install_range(&c_conn->property_info, "bl_scale",
 		0x0, 0, MAX_BL_SCALE_LEVEL, MAX_BL_SCALE_LEVEL,
