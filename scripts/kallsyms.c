@@ -153,6 +153,16 @@ static struct sym_entry *read_symbol(FILE *in, char **buf, size_t *buf_len)
 	}
 
 	name = p;
+
+	/*
+	 * ThinLTO appends ".llvm.<hash>" to the static symbols it promotes.
+	 * Drop it, so that they are found by their source name and do not
+	 * bloat the compressed name table.
+	 */
+	p = strstr(name, ".llvm.");
+	if (p && p != name)
+		*p = '\0';
+
 	len = strlen(name);
 
 	if (len >= KSYM_NAME_LEN) {
@@ -220,6 +230,13 @@ static int symbol_valid(const struct sym_entry *s)
 	if (omit_linker_records &&
 	    ((s->sym[0] == 'r' && string_starts_with(name, "__ksymtab_")) ||
 	     (s->sym[0] == 'd' && string_starts_with(name, "__initcall__kmod_"))))
+		return 0;
+
+	/* Unnamed constants that LTO promotes and allocation tag records */
+	if (omit_linker_records &&
+	    (string_starts_with(name, ".str.") || !strcmp(name, ".str") ||
+	     string_starts_with(name, ".compoundliteral") ||
+	     strstr(name, "._alloc_tag")))
 		return 0;
 
 	/* if --all-symbols is not specified, then symbols outside the text
