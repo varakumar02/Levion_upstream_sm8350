@@ -8,6 +8,7 @@
 #include <linux/kernel.h>
 #include <linux/blkdev.h>
 #include <linux/blk-mq.h>
+#include <linux/async.h>
 #include <scsi/scsi_device.h>
 #include <scsi/scsi_host.h>
 #include <scsi/scsi_cmnd.h>
@@ -26,17 +27,33 @@ EXPORT_SYMBOL(ufsplus_hpb_status);
 #define OPLUS_UFS_DEVICE_SCSI_WLUN \
 	((UFS_UPIU_UFS_DEVICE_WLUN & ~UFS_UPIU_WLUN_ID) | SCSI_W_LUN_BASE)
 
+static struct scsi_device *oplus_ufs_wlun;
+
+/*
+ * The hook runs from slave_alloc, before INQUIRY: only remember the device
+ * W-LUN here, its vendor/model/rev strings are read once the scan is done.
+ */
 static void ufs_gen_proc_devinfo_handle(void *data, struct scsi_device *sdev)
+{
+	if (sdev->lun == OPLUS_UFS_DEVICE_SCSI_WLUN)
+		WRITE_ONCE(oplus_ufs_wlun, sdev);
+}
+
+static int __init oplus_ufs_devinfo_init(void)
 {
 	static char temp_version[5];
 	static char vendor[9];
 	static char model[17];
-	static bool done;
+	struct scsi_device *sdev;
 	int ret;
 
-	if (done || sdev->lun != OPLUS_UFS_DEVICE_SCSI_WLUN)
-		return;
-	done = true;
+	/* UFS adds its logical units from an async scan */
+	async_synchronize_full();
+	sdev = READ_ONCE(oplus_ufs_wlun);
+	if (!sdev) {
+		pr_err("UFS device W-LUN not found, no devinfo\n");
+		return 0;
+	}
 
 	strscpy(temp_version, sdev->rev, sizeof(temp_version));
 	strscpy(vendor, sdev->vendor, sizeof(vendor));
@@ -53,7 +70,9 @@ static void ufs_gen_proc_devinfo_handle(void *data, struct scsi_device *sdev)
 					       &ufsplus_tw_status);
 	if (ret)
 		pr_err("Fail register_device_proc_for_ufsplus\n");
+	return 0;
 }
+late_initcall_sync(oplus_ufs_devinfo_init);
 
 /* Check whether this bio carries any data or not. A NULL bio is allowed. */
 static inline bool oplus_ufs_bio_has_data(struct bio *bio)
