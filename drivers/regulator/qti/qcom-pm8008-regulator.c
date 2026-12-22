@@ -7,6 +7,7 @@
 
 #include <linux/array_size.h>
 #include <linux/bits.h>
+#include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/math.h>
 #include <linux/module.h>
@@ -26,6 +27,13 @@
 
 #define LDO_ENABLE_REG			0x46
 #define ENABLE_BIT			BIT(7)
+
+#define LDO_STATUS1_REG			0x08
+#define VREG_READY_BIT			BIT(7)
+
+/* OnePlus raised this from 20 us on 5.4 */
+#define STARTUP_DELAY_USEC		200
+#define VREG_READY_RETRIES		10
 
 struct pm8008_regulator {
 	struct regmap		*regmap;
@@ -99,11 +107,57 @@ static int pm8008_regulator_get_voltage_sel(struct regulator_dev *rdev)
 	return regulator_map_voltage_linear_range(rdev, uV, INT_MAX);
 }
 
+/*
+ * Enable and wait for VREG_READY, as the 5.4 driver did: the delay is the
+ * startup time plus the time to ramp to the set voltage. OnePlus re-writes
+ * the enable bit on every retry.
+ */
+static int pm8008_regulator_enable(struct regulator_dev *rdev)
+{
+	struct pm8008_regulator *preg = rdev_get_drvdata(rdev);
+	int sel, uv, delay_us, retries = VREG_READY_RETRIES, ret;
+	unsigned int val;
+
+	sel = pm8008_regulator_get_voltage_sel(rdev);
+	if (sel < 0)
+		return sel;
+	uv = regulator_list_voltage_linear_range(rdev, sel);
+	if (uv < 0)
+		return uv;
+
+	ret = regmap_update_bits(preg->regmap, preg->base + LDO_ENABLE_REG,
+				 ENABLE_BIT, ENABLE_BIT);
+	if (ret < 0)
+		return ret;
+
+	delay_us = STARTUP_DELAY_USEC + DIV_ROUND_UP(uv, rdev->desc->ramp_delay);
+
+	while (retries--) {
+		fsleep(delay_us);
+
+		ret = regmap_read(preg->regmap, preg->base + LDO_STATUS1_REG, &val);
+		if (ret < 0)
+			goto disable;
+		if (val & VREG_READY_BIT)
+			return 0;
+
+		regmap_update_bits(preg->regmap, preg->base + LDO_ENABLE_REG,
+				   ENABLE_BIT, ENABLE_BIT);
+	}
+
+	dev_err(rdev_get_dev(rdev), "%s: VREG_READY not set after enable\n",
+		rdev->desc->name);
+	ret = -ETIME;
+disable:
+	regmap_update_bits(preg->regmap, preg->base + LDO_ENABLE_REG, ENABLE_BIT, 0);
+	return ret;
+}
+
 static const struct regulator_ops pm8008_regulator_ops = {
 	.list_voltage		= regulator_list_voltage_linear,
 	.set_voltage_sel	= pm8008_regulator_set_voltage_sel,
 	.get_voltage_sel	= pm8008_regulator_get_voltage_sel,
-	.enable			= regulator_enable_regmap,
+	.enable			= pm8008_regulator_enable,
 	.disable		= regulator_disable_regmap,
 	.is_enabled		= regulator_is_enabled_regmap,
 };
