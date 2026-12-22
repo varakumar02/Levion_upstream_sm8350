@@ -27,6 +27,7 @@
 #include <linux/usb/ch9.h>
 #include <linux/configfs.h>
 #include <linux/usb/composite.h>
+#include <linux/usb/android_configfs_uevent.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #define SAMPLE_RATE 44100
@@ -976,8 +977,7 @@ static void audio_source_free_inst(struct usb_function_instance *fi)
 	struct audio_source_instance *fi_audio;
 
 	fi_audio = to_fi_audio_source(fi);
-	device_destroy(fi_audio->audio_device->class,
-			fi_audio->audio_device->devt);
+	android_remove_function_device(fi_audio->audio_device);
 	kfree(fi_audio->name);
 	kfree(fi_audio->config);
 }
@@ -991,8 +991,6 @@ static ssize_t audio_source_pcm_show(struct device *dev,
 	/* print PCM card and device numbers */
 	return sprintf(buf, "%d %d\n", config->card, config->device);
 }
-
-struct device *create_function_device(char *name);
 
 static struct usb_function_instance *audio_source_alloc_inst(void)
 {
@@ -1019,7 +1017,7 @@ static struct usb_function_instance *audio_source_alloc_inst(void)
 
 	config_group_init_type_name(&fi_audio->func_inst.group, "",
 						&audio_source_func_type);
-	dev = create_function_device("f_audio_source");
+	dev = android_create_function_device("f_audio_source", fi_audio, NULL);
 
 	if (IS_ERR(dev)) {
 		err_ptr = dev;
@@ -1046,7 +1044,7 @@ static struct usb_function_instance *audio_source_alloc_inst(void)
 	return  &fi_audio->func_inst;
 
 fail_device:
-	device_destroy(dev->class, dev->devt);
+	android_remove_function_device(dev);
 fail_audio_config:
 	kfree(fi_audio->config);
 fail_audio:
