@@ -8,6 +8,7 @@
 #include <drm/drm_modeset_lock.h>
 #include <drm/drm_vblank.h>
 #include <linux/compat.h>
+#include <linux/delay.h>
 #include <linux/kobject.h>
 #include <linux/miscdevice.h>
 #include <linux/module.h>
@@ -765,11 +766,59 @@ static ssize_t notify_fppress_store(struct kobject *kobj, struct kobj_attribute 
 
 static struct kobj_attribute notify_fppress_attr = __ATTR_WO(notify_fppress);
 
+/*
+ * Panel manufacture date and time from register 0xA1, as the OnePlus driver
+ * reads it (the Pixelworks colour service uses it). The panel can return
+ * dummy data, so retry until the year field is set.
+ */
+static ssize_t panel_serial_number_show(struct kobject *kobj,
+					struct kobj_attribute *attr, char *buf)
+{
+	/* DCS read: type, last, channel, flags, wait, length (2 bytes), register */
+	static const char read_a1[] = {0x06, 0x01, 0x00, 0x0a, 0x00, 0x00, 0x01, 0xa1};
+	struct dsi_display *display = READ_ONCE(fod_display);
+	const char *vendor = NULL;
+	unsigned int len = 11, idx = 4;
+	u8 reg[18] = {};
+	u64 serial;
+	int ret = 0, i;
+
+	if (!display)
+		return -ENODEV;
+	if (READ_ONCE(display->panel->power_mode) != SDE_MODE_DPMS_ON)
+		return 0;
+
+	of_property_read_string(display->panel_node, "oplus,mdss-dsi-vendor-name", &vendor);
+	if (vendor && !strcmp(vendor, "AMB655X")) {
+		len = 18;
+		idx = 11;
+	}
+
+	for (i = 0; i < 10; i++) {
+		ret = dsi_display_cmd_receive(display, read_a1, sizeof(read_a1), reg, len, NULL);
+		if (ret > 0 && reg[idx] >> 4)
+			break;
+		msleep(20);
+	}
+	if (ret <= 0 || !(reg[idx] >> 4))
+		return sysfs_emit(buf, "Get panel serial number failed, reason:%d", ret);
+
+	serial = (u64)(reg[idx] >> 4) << 56 | (u64)(reg[idx] & 0x0f) << 48 |
+		 (u64)(reg[idx + 1] & 0x1f) << 40 | (u64)(reg[idx + 2] & 0x1f) << 32 |
+		 (u64)(reg[idx + 3] & 0x3f) << 24 | (u64)(reg[idx + 4] & 0x3f) << 16 |
+		 (u64)reg[idx + 5] << 8 | reg[idx + 6];
+
+	return sysfs_emit(buf, "Get panel serial number: %llx\n", serial);
+}
+
+static struct kobj_attribute panel_serial_number_attr = __ATTR_RO(panel_serial_number);
+
 static struct attribute *oplus_display_attrs[] = {
 	&power_status_attr.attr,
 	&dynamic_osc_clock_attr.attr,
 	&hbm_attr.attr,
 	&notify_fppress_attr.attr,
+	&panel_serial_number_attr.attr,
 	NULL,
 };
 
