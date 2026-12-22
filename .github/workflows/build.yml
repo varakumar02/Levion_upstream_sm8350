@@ -1,0 +1,79 @@
+name: Build Levion 6.12
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to build (main, aox, ksun)"
+        required: true
+        default: "ksun"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Check out ${{ inputs.branch }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          path: Levion_upstream_sm8350
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zstd zip python3 \
+            cpio lz4 gcc-aarch64-linux-gnu
+          java -version
+
+      - name: Write the release signing key
+        env:
+          RELEASEKEY_PK8_B64: ${{ secrets.RELEASEKEY_PK8_B64 }}
+          RELEASEKEY_X509: ${{ secrets.RELEASEKEY_X509 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$RELEASEKEY_PK8_B64" | base64 -d > "$RUNNER_TEMP/keys/releasekey.pk8"
+          printf '%s\n' "$RELEASEKEY_X509" > "$RUNNER_TEMP/keys/releasekey.x509.pem"
+          openssl x509 -in "$RUNNER_TEMP/keys/releasekey.x509.pem" -noout -subject
+
+      - name: Build kernel and zip
+        working-directory: Levion_upstream_sm8350
+        env:
+          LEVION_KEY_DIR: ${{ runner.temp }}/keys
+        run: ./build.sh
+
+      - name: Collect the zip
+        run: |
+          ZIP=$(ls levion-6.12-zips/*.zip | head -n 1)
+          [ -n "$ZIP" ] || { echo "No zip built"; exit 1; }
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "MAP=${ZIP%.zip}.System.map" >> "$GITHUB_ENV"
+          echo "Built $(basename "$ZIP")"
+
+      - name: Upload the zip as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: levion-6.12-${{ inputs.branch }}
+          path: |
+            ${{ env.ZIP }}
+            ${{ env.MAP }}
+
+      - name: Replace the test release
+        working-directory: Levion_upstream_sm8350
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete test-release-6.12 --yes --cleanup-tag || echo "No previous test release"
+          gh release create test-release-6.12 "$ZIP" "$MAP" \
+            --title "Levion 6.12 test build (${{ inputs.branch }})" \
+            --notes "Built from ${{ inputs.branch }} at $(git rev-parse --short HEAD) on $(date -u '+%Y-%m-%d %H:%M UTC')." \
+            --target "${{ inputs.branch }}" --prerelease
