@@ -53,7 +53,7 @@ jobs:
 
       - name: Collect the zip
         run: |
-          ZIP=$(ls levion-6.12-zips/*.zip | head -n 1)
+          ZIP=$(realpath "$(ls levion-6.12-zips/*.zip | head -n 1)")
           [ -n "$ZIP" ] || { echo "No zip built"; exit 1; }
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
           echo "MAP=${ZIP%.zip}.System.map" >> "$GITHUB_ENV"
