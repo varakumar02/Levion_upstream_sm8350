@@ -8,7 +8,9 @@
 #include <linux/lz4.h>
 
 #ifndef LZ4_DECOMPRESS_INPLACE_MARGIN
-#define LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize)  (((srcsize) >> 8) + 32)
+/* Account for the 64-byte wild copies in the LZ4 fast decode loop. */
+#define LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize) \
+	(((srcsize) >> 8) + ((srcsize) >> 15) + 65)
 #endif
 
 static int z_erofs_load_lz4_config(struct super_block *sb,
