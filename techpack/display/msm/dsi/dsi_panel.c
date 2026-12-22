@@ -708,7 +708,7 @@ int dsi_panel_apply_aod_light_mode(struct dsi_panel *panel)
 	command = panel->aod_low_light ? DSI_CMD_SET_OPLUS_AOD_LOW_LIGHT :
 					DSI_CMD_SET_OPLUS_AOD_HIGH_LIGHT;
 	rc = dsi_panel_tx_cmd_set(panel, command);
-	if (rc || !panel->bl_config.amb670_curve)
+	if (rc || !panel->bl_config.fod_session)
 		return rc;
 
 	return dsi_panel_set_backlight(panel,
@@ -935,10 +935,15 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 		rc = dsi_panel_amb670_hbm_delay(panel, false);
 		if (rc)
 			return rc;
-	} else if (panel->power_mode == SDE_MODE_DPMS_LP2 &&
-		   (panel->bl_config.amb670_curve ? panel->aod_low_light :
-		    panel->bl_config.fod_session)) {
-		/* LP1 uses the panel's AOD light mode before system suspend. */
+	} else if (panel->bl_config.amb670_curve ?
+		   panel->power_mode == SDE_MODE_DPMS_LP2 && panel->aod_low_light :
+		   panel->bl_config.fod_session &&
+		   (panel->power_mode == SDE_MODE_DPMS_LP1 ||
+		    panel->power_mode == SDE_MODE_DPMS_LP2)) {
+		/*
+		 * AMB670: LP1 uses the panel's AOD light mode before system suspend.
+		 * AMB655X: the whole AOD is dimmed, so LP1 and LP2 look the same.
+		 */
 		bl_lvl = dsi_panel_aod_brightness(bl_lvl);
 	}
 
@@ -5031,15 +5036,16 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 		if (!dozing && dsi_panel_is_type_oled(panel))
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 							"ibb", REGULATOR_MODE_IDLE);
-		/* The AMB655X takes the dimmed LP2 level before the LP2 command. */
-		if (power_mode == SDE_MODE_DPMS_LP2 && panel->bl_config.fod_session &&
-		    !panel->bl_config.amb670_curve && !panel->fingerprint_hbm) {
+		/* The AMB655X takes the dimmed AOD level before the LP1/LP2 command. */
+		if (panel->bl_config.fod_session && !panel->bl_config.amb670_curve &&
+		    !panel->fingerprint_hbm) {
 			rc = dsi_panel_set_backlight(panel, dsi_panel_aod_brightness(
 				dsi_display_scale_backlight(panel, panel->bl_config.bl_level)));
 			if (rc)
-				DSI_WARN("[%s] failed to set LP2 brightness: %d\n",
+				DSI_WARN("[%s] failed to set AOD brightness: %d\n",
 					 panel->name, rc);
-			usleep_range(20000, 30000);
+			if (power_mode == SDE_MODE_DPMS_LP2)
+				usleep_range(20000, 30000);
 		}
 		command = DSI_CMD_SET_LP2;
 		/* AMB670 timings without LP2 commands enter panel AOD via LP1. */
@@ -5079,7 +5085,7 @@ update_power_mode:
 	panel->power_mode = power_mode;
 	if (power_mode == SDE_MODE_DPMS_ON) {
 		dsi_panel_queue_adfr_vsync_restore(panel);
-		if (panel->bl_config.amb670_curve && !panel->fingerprint_hbm) {
+		if (panel->bl_config.fod_session && !panel->fingerprint_hbm) {
 			int bl_ret = dsi_panel_set_backlight(panel,
 				dsi_display_scale_backlight(panel, panel->bl_config.bl_level));
 
