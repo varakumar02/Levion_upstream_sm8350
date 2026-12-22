@@ -15,6 +15,10 @@
 #include "main.h"
 #include "qmi.h"
 #include "genl.h"
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_BDF)
+#include <linux/namei.h>
+#include <linux/stat.h>
+#endif
 
 #ifdef OPLUS_FEATURE_WIFI_BDF
 //Modify for: multi projects using different bdf
@@ -1117,6 +1121,34 @@ static int cnss_get_bdf_file_name(struct cnss_plat_data *plat_priv,
 	return ret;
 }
 
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_BDF)
+/*
+ * The firmware request can race with the BDF still being copied: compare the
+ * loaded size with /odm/etc/wifi/<name>. Returns non-zero if it is short.
+ */
+static int check_bdf_size(unsigned int download_bdf_size, const char *bdf_file_name)
+{
+	char str[48];
+	struct path path;
+	struct kstat stat;
+	int ret;
+
+	snprintf(str, sizeof(str), "%s%s", "/odm/etc/wifi/", bdf_file_name);
+	ret = kern_path(str, LOOKUP_FOLLOW, &path);
+	if (ret) {
+		cnss_pr_dbg("stat: %s fail %d", str, ret);
+		return ret == -ENOENT ? 0 : ret;
+	}
+	ret = vfs_getattr(&path, &stat, STATX_SIZE, AT_STATX_SYNC_AS_STAT);
+	path_put(&path);
+	if (ret)
+		return ret;
+
+	cnss_pr_dbg("dl size: %u, stat size: %lld", download_bdf_size, stat.size);
+	return download_bdf_size < stat.size ? -1 : 0;
+}
+#endif /* CONFIG_OPLUS_FEATURE_WIFI_BDF */
+
 int cnss_wlfw_bdf_dnld_send_sync(struct cnss_plat_data *plat_priv,
 				 u32 bdf_type)
 {
@@ -1129,6 +1161,9 @@ int cnss_wlfw_bdf_dnld_send_sync(struct cnss_plat_data *plat_priv,
 	unsigned int remaining;
 	int ret = 0;
 	int xo_ret = 0;
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_BDF)
+	int loading_bdf_retry_cnt = 5;
+#endif
 
 	cnss_pr_dbg("Sending QMI_WLFW_BDF_DOWNLOAD_REQ_V01 message for bdf_type: %d (%s), state: 0x%lx\n",
 		    bdf_type, cnss_bdf_type_to_str(bdf_type), plat_priv->driver_state);
@@ -1149,6 +1184,9 @@ int cnss_wlfw_bdf_dnld_send_sync(struct cnss_plat_data *plat_priv,
 		goto err_req_fw;
 
 	cnss_pr_dbg("Invoke firmware_request_nowarn for %s\n", filename);
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_BDF)
+request_bdf:
+#endif
 	if (bdf_type == CNSS_BDF_REGDB)
 		ret = cnss_request_firmware_direct(plat_priv, &fw_entry,
 						   filename);
@@ -1164,6 +1202,18 @@ int cnss_wlfw_bdf_dnld_send_sync(struct cnss_plat_data *plat_priv,
 
 	temp = fw_entry->data;
 	remaining = fw_entry->size;
+
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_BDF)
+	if (strncmp(filename, "bdwlan", 6) == 0 &&
+	    check_bdf_size(remaining, filename) && loading_bdf_retry_cnt > 0) {
+		loading_bdf_retry_cnt--;
+		cnss_pr_dbg("bdf size is too small, maybe bdf is under transfer, retry loading..");
+		release_firmware(fw_entry);
+		fw_entry = NULL;
+		msleep_interruptible(400);
+		goto request_bdf;
+	}
+#endif
 
 	#ifdef OPLUS_FEATURE_WIFI_DCS_SWITCH
 	//Add for wifi switch monitor
