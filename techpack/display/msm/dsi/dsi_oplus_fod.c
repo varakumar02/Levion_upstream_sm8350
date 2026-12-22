@@ -244,8 +244,35 @@ static ssize_t power_status_store(struct kobject *kobj,
 
 static struct kobj_attribute power_status_attr = __ATTR_RW(power_status);
 
+/* The display composer reads it. These panels have no OSC switch commands. */
+static int oplus_dynamic_osc_clock;
+
+static ssize_t dynamic_osc_clock_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%d\n", READ_ONCE(oplus_dynamic_osc_clock));
+}
+
+static ssize_t dynamic_osc_clock_store(struct kobject *kobj,
+				       struct kobj_attribute *attr,
+				       const char *buf, size_t count)
+{
+	int osc_clock;
+	int ret;
+
+	ret = kstrtoint(buf, 10, &osc_clock);
+	if (ret)
+		return ret;
+
+	WRITE_ONCE(oplus_dynamic_osc_clock, osc_clock);
+	return count;
+}
+
+static struct kobj_attribute dynamic_osc_clock_attr = __ATTR_RW(dynamic_osc_clock);
+
 static struct attribute *oplus_display_attrs[] = {
 	&power_status_attr.attr,
+	&dynamic_osc_clock_attr.attr,
 	NULL,
 };
 
