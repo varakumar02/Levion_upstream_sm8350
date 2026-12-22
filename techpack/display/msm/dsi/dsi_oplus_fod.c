@@ -190,6 +190,69 @@ static ssize_t dim_alpha_store(struct kobject *kobj,
 
 static struct kobj_attribute fod_dim_alpha_attr = __ATTR_RW(dim_alpha);
 
+/* Display power states as the OnePlus display driver reports them. */
+enum {
+	OPLUS_DISPLAY_POWER_OFF,
+	OPLUS_DISPLAY_POWER_DOZE,
+	OPLUS_DISPLAY_POWER_ON,
+	OPLUS_DISPLAY_POWER_DOZE_SUSPEND,
+};
+
+static int oplus_power_request;
+
+static ssize_t power_status_show(struct kobject *kobj,
+				 struct kobj_attribute *attr, char *buf)
+{
+	struct dsi_display *display = READ_ONCE(fod_display);
+	int state = OPLUS_DISPLAY_POWER_OFF;
+
+	if (!display)
+		return -ENODEV;
+
+	if (READ_ONCE(display->panel->panel_initialized)) {
+		switch (READ_ONCE(display->panel->power_mode)) {
+		case SDE_MODE_DPMS_ON:
+			state = OPLUS_DISPLAY_POWER_ON;
+			break;
+		case SDE_MODE_DPMS_LP1:
+			state = OPLUS_DISPLAY_POWER_DOZE;
+			break;
+		case SDE_MODE_DPMS_LP2:
+			state = OPLUS_DISPLAY_POWER_DOZE_SUSPEND;
+			break;
+		}
+	}
+
+	return sysfs_emit(buf, "kernel power :%d   request power :%d\n",
+			  state, READ_ONCE(oplus_power_request));
+}
+
+static ssize_t power_status_store(struct kobject *kobj,
+				  struct kobj_attribute *attr,
+				  const char *buf, size_t count)
+{
+	int request;
+	int ret;
+
+	ret = kstrtoint(buf, 10, &request);
+	if (ret)
+		return ret;
+
+	WRITE_ONCE(oplus_power_request, request);
+	return count;
+}
+
+static struct kobj_attribute power_status_attr = __ATTR_RW(power_status);
+
+static struct attribute *oplus_display_attrs[] = {
+	&power_status_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group oplus_display_group = {
+	.attrs = oplus_display_attrs,
+};
+
 #if IS_REACHABLE(CONFIG_TOUCHPANEL_NOTIFY)
 static DEFINE_SPINLOCK(fod_touch_lock);
 static struct touchpanel_event fod_touch;
@@ -654,6 +717,10 @@ int oplus_fod_register(struct dsi_display *display)
 			sysfs_ret = sysfs_create_file(fod_kobj, &fod_dim_alpha_attr.attr);
 			if (sysfs_ret)
 				dev_warn(&display->pdev->dev, "Could not register fingerprint dim alpha: %d\n",
+					 sysfs_ret);
+			sysfs_ret = sysfs_create_group(fod_kobj, &oplus_display_group);
+			if (sysfs_ret)
+				dev_warn(&display->pdev->dev, "Could not register display nodes: %d\n",
 					 sysfs_ret);
 			touch_ret = oplus_fod_touch_register();
 			if (touch_ret)
