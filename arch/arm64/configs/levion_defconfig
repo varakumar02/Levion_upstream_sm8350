@@ -78,7 +78,7 @@ CONFIG_ARM64_PSEUDO_NMI=y
 CONFIG_RANDOMIZE_BASE=y
 # CONFIG_RANDOMIZE_MODULE_REGION_FULL is not set
 CONFIG_UNWIND_PATCH_PAC_INTO_SCS=y
-CONFIG_CMDLINE="log_buf_len=1M cgroup_disable=pressure reboot=w firmware_class.path=/odm/firmware,/odm/vendor/firmware,/vendor/firmware,/vendor/firmware_mnt/image,/odm/etc/wifi,/firmware/image,/etc/firmware printk.devkmsg=on rcupdate.rcu_cpu_stall_cputime=1"
+CONFIG_CMDLINE="log_buf_len=1M cgroup_disable=pressure reboot=w firmware_class.path=/odm/firmware,/odm/vendor/firmware,/vendor/firmware,/odm/etc/wifi,/etc/firmware printk.devkmsg=on rcupdate.rcu_cpu_stall_cputime=1"
 CONFIG_CMDLINE_EXTEND=y
 # CONFIG_DMI is not set
 CONFIG_HIBERNATION=y
