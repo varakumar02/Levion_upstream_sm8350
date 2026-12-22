@@ -288,7 +288,7 @@ static struct clk_rcg2 video_cc_sleep_clk_src = {
 	.clkr.hw.init = &(const struct clk_init_data) {
 		.name = "video_cc_sleep_clk_src",
 		.parent_data = video_cc_parent_data_3,
-		.num_parents = 2,
+		.num_parents = ARRAY_SIZE(video_cc_parent_data_3),
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
 	},

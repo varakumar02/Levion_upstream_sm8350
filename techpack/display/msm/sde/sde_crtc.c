@@ -8343,7 +8343,7 @@ void sde_crtc_static_cache_read_kickoff(struct drm_crtc *crtc)
 	struct msm_drm_thread *disp_thread;
 	struct sde_crtc *sde_crtc;
 	struct sde_crtc_state *cstate;
-	u32 msecs_fps = 0;
+	u32 fps, msecs_fps;
 
 	if (!crtc)
 		return;
@@ -8361,7 +8361,11 @@ void sde_crtc_static_cache_read_kickoff(struct drm_crtc *crtc)
 	if (sde_crtc->cache_state != CACHE_STATE_FRAME_WRITE)
 		return;
 
-	msecs_fps = DIV_ROUND_UP((1 * 1000), sde_crtc_get_fps_mode(crtc));
+	fps = sde_crtc_get_fps_mode(crtc);
+	if (!fps)
+		return;
+
+	msecs_fps = DIV_ROUND_UP(1000, fps);
 
 	/* Kickoff transition to read state after next vblank */
 	kthread_queue_delayed_work(&disp_thread->worker,
