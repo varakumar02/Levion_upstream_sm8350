@@ -18,6 +18,7 @@
 #include <linux/sysfs.h>
 #include <linux/uaccess.h>
 #include <linux/workqueue.h>
+#include <soc/oplus/device_info.h>
 #include <soc/oplus/touchpanel_event_notify.h>
 
 #include "dsi_display.h"
@@ -826,6 +827,26 @@ static const struct attribute_group oplus_display_group = {
 	.attrs = oplus_display_attrs,
 };
 
+/* /proc/devinfo/lcd, read by the fingerprint HAL. Registered once: entries stay. */
+static void oplus_fod_register_devinfo(struct dsi_display *display)
+{
+	const char *vendor = NULL, *manufacture = NULL;
+	static bool registered;
+
+	if (!IS_ENABLED(CONFIG_OPLUS_DEVICE_IFNO) || registered)
+		return;
+
+	of_property_read_string(display->panel_node, "oplus,mdss-dsi-vendor-name", &vendor);
+	of_property_read_string(display->panel_node, "oplus,mdss-dsi-manufacture", &manufacture);
+	if (!vendor || !manufacture)
+		return;
+
+	if (register_device_proc("lcd", (char *)vendor, (char *)manufacture))
+		dev_warn(&display->pdev->dev, "Could not register /proc/devinfo/lcd\n");
+	else
+		registered = true;
+}
+
 int oplus_fod_register(struct dsi_display *display)
 {
 	int ret = 0;
@@ -841,6 +862,7 @@ int oplus_fod_register(struct dsi_display *display)
 			int sysfs_ret, touch_ret;
 
 			WRITE_ONCE(fod_display, display);
+			oplus_fod_register_devinfo(display);
 			fod_kobj = kobject_create_and_add("oplus_display", kernel_kobj);
 			if (!fod_kobj) {
 				dev_warn(&display->pdev->dev, "Could not create oplus_display sysfs directory\n");
