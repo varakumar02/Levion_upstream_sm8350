@@ -52,6 +52,7 @@ struct cass_cpu_cand {
 	unsigned long eff_util;
 	unsigned long hard_util;
 	unsigned long util;
+	bool fits;
 };
 
 static __always_inline
@@ -139,6 +140,16 @@ bool cass_cpu_better(const struct cass_cpu_cand *a,
 		     fits_capacity(p_util, b->cap_max)))
 		goto done;
 
+	/*
+	 * Prefer the smaller CPU when both can take the task on top of their
+	 * current load. A smaller CPU does the same work for less energy, even
+	 * at its top P-state, so only go bigger when the task doesn't fit.
+	 */
+	if (a->fits && b->fits && cass_cmp(b->cap_orig, a->cap_orig))
+		goto done;
+	if (cass_cmp(a->fits, b->fits))
+		goto done;
+
 	/* Prefer the CPU that isn't the single fastest one in the system */
 	if (cass_cmp(cass_prime_cpu(b), cass_prime_cpu(a)))
 		goto done;
@@ -217,12 +228,13 @@ static int cass_best_cpu(struct task_struct *p, int prev_cpu, bool sync)
 	int this_cpu = raw_smp_processor_id();
 	unsigned int nr_cands = 1;
 	unsigned long p_util, uc_min;
-	bool has_idle = false;
+	bool has_idle = false, boosted;
 	int cidx = 0, cpu, prev_llc_id;
 
 	/* Get the utilization and uclamp minimum threshold for this task */
 	p_util = task_util(p);
 	uc_min = uclamp_eff_value(p, UCLAMP_MIN);
+	boosted = walt_uclamp_boosted(p);
 
 	/*
 	 * When the LLC spans all CPUs (e.g. DynamIQ), every candidate shares
@@ -332,6 +344,14 @@ static int cass_best_cpu(struct task_struct *p, int prev_cpu, bool sync)
 		 * disregards thermal pressure.
 		 */
 		curr->eff_util = max(curr->util + curr->hard_util, uc_min);
+
+		/*
+		 * Check if this CPU can take @p with headroom left. Tasks with a
+		 * uclamp boost (the foreground app while it's touched) are left
+		 * to the rules below, which favour the faster CPU.
+		 */
+		curr->fits = !boosted &&
+			     fits_capacity(curr->eff_util, curr->cap_max);
 
 		/* Clamp the utilization to the minimum performance threshold */
 		if (curr->util < uc_min)
