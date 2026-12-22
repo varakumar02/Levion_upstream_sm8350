@@ -485,7 +485,7 @@ static void qcom_lmh_dcvs_notify(struct qcom_cpufreq_data *data)
 			thermal_pressure = policy->cpuinfo.max_freq;
 
 		mod_delayed_work(system_highpri_wq, &data->throttle_work,
-				 msecs_to_jiffies(10));
+				 msecs_to_jiffies(1));
 	}
 
 	trace_dcvsh_freq(cpu, qcom_cpufreq_get_freq(cpu), throttled_freq, thermal_pressure);
