@@ -37,7 +37,7 @@
 /* Same margin as the core scheduler: use up to 80% of a CPU */
 #define fits_capacity(cap, max)	((cap) * 1280 < (max) * 1024)
 
-unsigned int sysctl_sched_cass = 1;
+unsigned int sysctl_sched_cass;
 
 /* Capacity of each CPU at its lowest frequency */
 static DEFINE_PER_CPU(unsigned long, cass_min_cap);
