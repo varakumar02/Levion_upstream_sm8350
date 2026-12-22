@@ -125,6 +125,14 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		next = pick_migrate_task(rq);
 
 		/*
+		 * A delayed-dequeue entity counts in nr_running but the fair
+		 * class drops it instead of returning it, so the pick falls
+		 * through to the idle task: nothing is left to move.
+		 */
+		if (is_idle_task(next))
+			break;
+
+		/*
 		 * Argh ... no iterator for tasks, we need to remove the
 		 * kthread from the run-queue to continue.
 		 */
