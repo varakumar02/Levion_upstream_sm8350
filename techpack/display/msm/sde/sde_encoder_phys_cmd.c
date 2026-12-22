@@ -1996,9 +1996,13 @@ static int sde_encoder_phys_cmd_prepare_for_kickoff(
 		} else if (c_conn->qsync_deferred_window_status == DEFERRED_WINDOW_NEXT_FRAME ||
 					c_conn->qsync_deferred_window_status == SET_WINDOW_IMMEDIATELY) {
 			SDE_ATRACE_BEGIN("update_qsync");
+			u32 threshold, cfg_height, start_pos;
+
 			c_conn->qsync_dynamic_min_fps = c_conn->qsync_curr_dynamic_min_fps;
-			tc_cfg.sync_threshold_start = _get_tearcheck_threshold(
-					phys_enc);
+			_get_tearcheck_cfg(phys_enc, &threshold, &cfg_height, &start_pos);
+			tc_cfg.sync_threshold_start = threshold;
+			tc_cfg.start_pos = start_pos;
+			cmd_enc->qsync_threshold_lines = threshold;
 			if (phys_enc->has_intf_te &&
 					phys_enc->hw_intf->ops.update_tearcheck)
 				phys_enc->hw_intf->ops.update_tearcheck(

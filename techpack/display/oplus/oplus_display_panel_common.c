@@ -11,6 +11,7 @@
 ******************************************************************/
 #include "oplus_display_panel_common.h"
 #include <linux/notifier.h>
+#include <drm/drm_print.h>
 #include <linux/msm_drm_notify.h>
 #include "oplus_display_private_api.h"
 #include "oplus_display_panel.h"
@@ -1194,7 +1195,6 @@ int oplus_display_set_panel_round_corner(void *data)
    "Bit 5 (0x20)  will enable VBL messages (vblank code)\n"
    "Bit 7 (0x80)  will enable LEASE messages (leasing code)\n"
    "Bit 8 (0x100) will enable DP messages (displayport code)"); */
-extern unsigned int drm_debug;
 extern int oplus_dsi_log_type;
 
 int oplus_display_set_qcom_loglevel(void *data)
@@ -1209,14 +1209,14 @@ int oplus_display_set_qcom_loglevel(void *data)
 		if (k_loginfo->log_level < 0x1F) {
 			oplus_dsi_log_type |= OPLUS_DEBUG_LOG_BACKLIGHT;
 		} else {
-			drm_debug = 0x1F;
+			__drm_debug = 0x1F;
 		}
 	} else {
-		drm_debug = 0x0;
+		__drm_debug = 0x0;
 		oplus_dsi_log_type &= ~OPLUS_DEBUG_LOG_BACKLIGHT;
 	}
 
-	printk("%s drm_debug level = 0x%2x\n", __func__, drm_debug);
+	printk("%s drm_debug level = 0x%2lx\n", __func__, __drm_debug);
 	return 0;
 }
 

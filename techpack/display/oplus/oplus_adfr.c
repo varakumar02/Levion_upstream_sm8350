@@ -99,7 +99,7 @@ void oplus_adfr_init(struct dsi_panel *panel)
 	pr_info("kVRR oplus_adfr_init now.");
 
 	if (inited && oplus_adfr_config) {
-		pr_warning("kVRR adfr config = %#X already!", oplus_adfr_config);
+		pr_warn("kVRR adfr config = %#X already!", oplus_adfr_config);
 		return;
 	}
 

@@ -2743,9 +2743,6 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 
 			msm_drm_notifier_call_chain(MSM_DRM_EARLY_EVENT_BLANK,
 						    &notifier_data);
-			drm_panel_notifier_call_chain(&display->panel->drm_panel,
-							MSM_DRM_EARLY_EVENT_BLANK,
-							&notifier_data);
 		}
 
 		switch (get_oplus_display_scene()) {
@@ -2806,9 +2803,6 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 		if (notify_off) {
 			msm_drm_notifier_call_chain(MSM_DRM_EVENT_BLANK,
 						    &notifier_data);
-			drm_panel_notifier_call_chain(&display->panel->drm_panel,
-							MSM_DRM_EVENT_BLANK,
-							&notifier_data);
 		}
 
 		set_oplus_display_power_status(OPLUS_DISPLAY_POWER_DOZE_SUSPEND);
@@ -2821,9 +2815,6 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 		pr_err("[%s:%d] SDE_MODE_DPMS_ON\n", __func__, __LINE__);
 		msm_drm_notifier_call_chain(MSM_DRM_EARLY_EVENT_BLANK,
 						&notifier_data);
-		drm_panel_notifier_call_chain(&display->panel->drm_panel,
-							MSM_DRM_EARLY_EVENT_BLANK,
-							&notifier_data);
 
 		if ((display->panel->power_mode == SDE_MODE_DPMS_LP1) ||
 				(display->panel->power_mode == SDE_MODE_DPMS_LP2)) {
@@ -2874,9 +2865,6 @@ int dsi_display_oplus_set_power(struct drm_connector *connector,
 		set_oplus_display_power_status(OPLUS_DISPLAY_POWER_ON);
 		msm_drm_notifier_call_chain(MSM_DRM_EVENT_BLANK,
 						&notifier_data);
-		drm_panel_notifier_call_chain(&display->panel->drm_panel,
-							MSM_DRM_EVENT_BLANK,
-							&notifier_data);
 		break;
 
 	case SDE_MODE_DPMS_OFF:

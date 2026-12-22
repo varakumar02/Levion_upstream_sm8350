@@ -638,7 +638,8 @@ static void dsi_display_panel_err_handler(struct work_struct *work)
 	DSI_INFO("reset panel\n");
 	mutex_lock(&panel->panel_lock);
 	disable_irq(gpio_to_irq(esd_config->err_flag_gpio));
-	dsi_panel_trigger_esd_attack(panel, 0);
+	if (panel->panel_ops.trigger_esd_attack)
+		panel->panel_ops.trigger_esd_attack(panel);
 	mutex_unlock(&panel->panel_lock);
 }
 
@@ -6589,10 +6590,10 @@ static int dsi_display_parse_boot_display_selection_iris(struct platform_device 
 			} else {
 				DSI_INFO("IRIS_LOG I actual display[%d] name: %s\n", i, disp_name);
 				if (display_name_2nd)
-					strlcpy(boot_displays[i].name, disp_name_2nd,
+					strscpy(boot_displays[i].name, disp_name_2nd,
 						MAX_CMDLINE_PARAM_LEN);
 				else
-					strlcpy(boot_displays[i].name, disp_name,
+					strscpy(boot_displays[i].name, disp_name,
 						MAX_CMDLINE_PARAM_LEN);
 				boot_displays[i].boot_disp_en = true;
 				disp_name = NULL;
