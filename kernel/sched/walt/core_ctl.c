@@ -1795,7 +1795,7 @@ static int cluster_init(const struct cpumask *mask)
 	cluster->offline_delay_ms = 100;
 	cluster->task_thres = UINT_MAX;
 	cluster->nrrun = cluster->num_cpus;
-	cluster->enable = false;
+	cluster->enable = true;
 	cluster->nr_not_preferred_cpus = 0;
 	cluster->strict_nrrun = 0;
 	cluster->nr_big = 0;
