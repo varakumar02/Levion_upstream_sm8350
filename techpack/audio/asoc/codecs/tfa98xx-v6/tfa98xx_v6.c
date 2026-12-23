@@ -2794,7 +2794,21 @@ static int tfa98xx_check_speaker_status(struct tfa98xx *tfa98xx)
 					FW_PAR_ID_GET_STATUS_CHANGE, 6, (unsigned char *)buffer);
 		mutex_unlock(&tfa98xx->dsp_lock);
 
-		pr_info("%s: ret=%d, get value=%d\n", __func__, err, buffer[2]);
+		pr_info("%s: ret=%d, get value=%d [%02x %02x %02x]\n", __func__, err, buffer[2],
+			(unsigned char)buffer[0], (unsigned char)buffer[1], (unsigned char)buffer[2]);
+
+		/*
+		 * Once the stream is torn down (a call ends) the host DSP does not
+		 * answer, and the read returns the request we wrote (speaker select,
+		 * module, FW_PAR_ID_GET_STATUS_CHANGE). There is no status to check.
+		 */
+		if (err == Tfa98xx_Error_Ok &&
+		    (unsigned char)buffer[1] == MODULE_FRAMEWORK + 128 &&
+		    (unsigned char)buffer[2] == FW_PAR_ID_GET_STATUS_CHANGE) {
+			pr_info("%s: no status from the DSP, stream already stopped\n",
+				__func__);
+			return err;
+		}
 
 		if (err == Tfa98xx_Error_Ok) {
 			if (buffer[2] & 0x6) {
