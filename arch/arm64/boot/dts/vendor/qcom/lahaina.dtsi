@@ -434,11 +434,13 @@ soc: soc { };
 	hyp_reserved_mem: qheebsp_dbg_vm_hyp_region@d0000000 {
 		no-map;
 		reg = <0x0 0xd0000000 0x0 0x800000>;
+		status = "disabled";
 	};
 
 	pil_trustedvm_mem: pil_trustedvm_region@d0800000 {
 		no-map;
 		reg = <0x0 0xd0800000 0x0 0x76f7000>;
+		status = "disabled";
 	};
 
 	qrtr_shbuf: qrtr-shmem {
