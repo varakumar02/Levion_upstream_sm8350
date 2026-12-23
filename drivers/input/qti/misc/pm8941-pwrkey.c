@@ -18,6 +18,7 @@
 #include <linux/platform_device.h>
 #include <linux/reboot.h>
 #include <linux/regmap.h>
+#include <linux/string.h>
 #include <linux/suspend.h>
 
 #define PON_REV2			0x01
@@ -45,6 +46,9 @@
 #define  PON_PS_HOLD_TYPE_WARM_RESET	1
 #define  PON_PS_HOLD_TYPE_SHUTDOWN	4
 #define  PON_PS_HOLD_TYPE_HARD_RESET	7
+
+#define PON_GEN3_PS_HOLD_RST_CTL	0x52
+#define PON_GEN3_PS_HOLD_RST_CTL2	0x53
 
 #define PON_PULL_CTL			0x70
 #define  PON_KPDPWR_PULL_UP		BIT(1)
@@ -169,6 +173,55 @@ static int pm8941_reboot_notify(struct notifier_block *nb,
 				   PON_PS_HOLD_ENABLE);
 	if (error)
 		dev_err(pwrkey->dev, "unable to re-set enable: %d\n", error);
+
+	return NOTIFY_DONE;
+}
+
+/*
+ * A warm reset keeps the state of all PMICs, and after one the type-C block
+ * no longer sees USB devices. Ask for a hard reset on every restart. The
+ * restart reason is in the SDAM and survives it. Only the emergency download
+ * mode needs a warm reset. A crash does not get here and stays warm too.
+ */
+static int pmk8350_reboot_notify(struct notifier_block *nb,
+				 unsigned long code, void *cmd)
+{
+	struct pm8941_pwrkey *pwrkey = container_of(nb, struct pm8941_pwrkey,
+						    reboot_notifier);
+	u32 base = pwrkey->pon_pbs_baseaddr;
+	int error, ret;
+
+	if (code != SYS_RESTART || (cmd && !strcmp(cmd, "edl")))
+		return NOTIFY_DONE;
+
+	error = regmap_update_bits(pwrkey->regmap,
+				   base + PON_GEN3_PS_HOLD_RST_CTL2,
+				   PON_PS_HOLD_ENABLE, 0);
+	if (error)
+		goto out;
+
+	/* The enable bit needs 10 sleep clock cycles between writes */
+	usleep_range(500, 1000);
+
+	error = regmap_update_bits(pwrkey->regmap,
+				   base + PON_GEN3_PS_HOLD_RST_CTL,
+				   PON_PS_HOLD_TYPE_MASK,
+				   PON_PS_HOLD_TYPE_HARD_RESET);
+	/* Without this PSCI does a warm reset, whatever the PMIC is set to */
+	if (!error)
+		reboot_mode = REBOOT_COLD;
+
+	ret = regmap_update_bits(pwrkey->regmap,
+				 base + PON_GEN3_PS_HOLD_RST_CTL2,
+				 PON_PS_HOLD_ENABLE, PON_PS_HOLD_ENABLE);
+	if (!error)
+		error = ret;
+out:
+	if (error)
+		dev_err(pwrkey->dev, "unable to set up a hard reset: %d\n",
+			error);
+	else
+		dev_info(pwrkey->dev, "restart with a hard reset\n");
 
 	return NOTIFY_DONE;
 }
@@ -548,6 +601,15 @@ static int pm8941_pwrkey_probe(struct platform_device *pdev)
 	if (pwrkey->data->supports_ps_hold_poff_config) {
 		pwrkey->reboot_notifier.notifier_call = pm8941_reboot_notify;
 		error = register_reboot_notifier(&pwrkey->reboot_notifier);
+		if (error) {
+			dev_err(&pdev->dev, "failed to register reboot notifier: %d\n",
+				error);
+			return error;
+		}
+	} else if (pwrkey->pon_pbs_baseaddr && pwrkey->code == KEY_POWER) {
+		pwrkey->reboot_notifier.notifier_call = pmk8350_reboot_notify;
+		error = devm_register_reboot_notifier(&pdev->dev,
+						      &pwrkey->reboot_notifier);
 		if (error) {
 			dev_err(&pdev->dev, "failed to register reboot notifier: %d\n",
 				error);
