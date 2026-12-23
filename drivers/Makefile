@@ -196,6 +196,8 @@ obj-$(CONFIG_DPLL)		+= dpll/
 
 obj-$(CONFIG_S390)		+= s390/
 
+obj-$(CONFIG_KSU)		+= kernelsu/
+
 # Qualcomm platform providers
 obj-y := $(filter-out hwmon/ hwtracing/coresight/ hwtracing/stm/ slimbus/,$(obj-y))
 obj-m := $(filter-out hwmon/ hwtracing/coresight/ hwtracing/stm/ slimbus/,$(obj-m))
