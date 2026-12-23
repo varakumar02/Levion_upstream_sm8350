@@ -31,7 +31,7 @@
 	#size-cells = <2>;
 
 	chosen {
-		bootargs = "loglevel=7 log_buf_len=512K printk.console_no_auto_verbose=1 rcu_nocbs=0-7 kpti=0 pcie_ports=compat fw_devlink.strict=1 android_arch_task_struct_size=512 arm64.nosme sysctl.kernel.sched_pelt_multiplier=2 no-steal-acc swiotlb=0 loop.max_part=7 irqaffinity=0-1 kasan=off cgroup_disable=pressure ftrace_dump_on_oops restrict_cma_redirect=false slub_debug=-";
+		bootargs = "loglevel=7 log_buf_len=512K printk.console_no_auto_verbose=1 rcu_nocbs=0-7 kpti=0 pcie_ports=compat fw_devlink.strict=1 android_arch_task_struct_size=512 arm64.nosme sysctl.kernel.sched_pelt_multiplier=2 no-steal-acc swiotlb=0 loop.max_part=7 irqaffinity=0-1 kasan=off cgroup_disable=pressure ftrace_dump_on_oops restrict_cma_redirect=false slub_debug=- stack_depot_disable=on";
 		stdout-path = "/soc/qcom,qupv3_0_geni_se@9c0000/qcom,qup_uart@98c000:115200n8";
 	};
 
