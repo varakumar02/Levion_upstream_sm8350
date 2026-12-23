@@ -373,6 +373,7 @@ static unsigned long waltgov_get_util(struct waltgov_cpu *wg_cpu)
 #define DEFAULT_GOLD_RTG_BOOST_FREQ 768000
 #define DEFAULT_PRIME_RTG_BOOST_FREQ 0
 #define DEFAULT_TARGET_LOAD_THRESH 1024
+#define DEFAULT_BIG_TARGET_LOAD_THRESH 512
 #define DEFAULT_TARGET_LOAD_SHIFT 4
 static inline void max_and_reason(unsigned long *cur_util, unsigned long boost_util,
 		struct waltgov_cpu *wg_cpu, unsigned int reason)
@@ -1115,6 +1116,9 @@ static int waltgov_init(struct cpufreq_policy *policy)
 		tunables->rtg_boost_freq = DEFAULT_PRIME_RTG_BOOST_FREQ;
 	else
 		tunables->rtg_boost_freq = DEFAULT_GOLD_RTG_BOOST_FREQ;
+
+	if (!is_min_possible_cluster_cpu(policy->cpu))
+		tunables->target_load_thresh = DEFAULT_BIG_TARGET_LOAD_THRESH;
 
 	policy->governor_data = wg_policy;
 	wg_policy->tunables = tunables;
