@@ -928,7 +928,8 @@ static struct tty_ldisc_ops slcan_ldisc = {
 	.write_wakeup	= slcan_write_wakeup,
 };
 
-static int __init slcan_init(void)
+/* slcan and hlcan share N_SLCAN; can_switch registers one of them at a time */
+int slcan_do_init(void)
 {
 	int status;
 
@@ -942,12 +943,22 @@ static int __init slcan_init(void)
 	return status;
 }
 
+void slcan_do_exit(void)
+{
+	tty_unregister_ldisc(&slcan_ldisc);
+}
+
+static int __init slcan_init(void)
+{
+	return slcan_do_init();
+}
+
 static void __exit slcan_exit(void)
 {
 	/* This will only be called when all channels have been closed by
 	 * userspace - tty_ldisc.c takes care of the module's refcount.
 	 */
-	tty_unregister_ldisc(&slcan_ldisc);
+	slcan_do_exit();
 }
 
 module_init(slcan_init);
