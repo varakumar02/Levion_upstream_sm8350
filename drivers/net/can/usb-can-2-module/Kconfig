@@ -1,0 +1,5 @@
+config HLCAN
+        tristate "hlcan module for usb-can"
+        depends on USB && CAN_SLCAN=y
+        help
+          Help message of hlcan
