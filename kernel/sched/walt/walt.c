@@ -2243,7 +2243,9 @@ static u64 update_task_demand(struct task_struct *p, struct rq *rq,
 	if (nr_full_windows) {
 		u64 scaled_window = scale_exec_time(window_size, rq, wts);
 
-		update_history(rq, p, scaled_window, nr_full_windows, event);
+		/* The history has no room for more windows than that */
+		update_history(rq, p, scaled_window,
+			       min(nr_full_windows, RAVG_HIST_SIZE), event);
 		runtime += nr_full_windows * scaled_window;
 	}
 
