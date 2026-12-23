@@ -1,0 +1,8 @@
+config RTL8188EU
+	tristate "Realtek 8188E USB WiFi (monitor + injection)"
+	depends on USB && CFG80211
+	default n
+	help
+	  Out-of-tree Realtek RTL8188EUS USB driver with monitor mode and
+	  frame injection (TP-Link TL-WN722N v2/v3 and compatible). Unlike
+	  the in-tree rtl8xxxu, this driver supports monitor-mode injection.
