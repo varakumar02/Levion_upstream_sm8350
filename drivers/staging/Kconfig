@@ -71,4 +71,6 @@ config QCA_CLD_WLAN
 	help
 	  Build the Qualcomm CLD WLAN host driver for QCA6490 on Lahaina.
 
+source "drivers/staging/stealth/Kconfig"
+
 endif # STAGING

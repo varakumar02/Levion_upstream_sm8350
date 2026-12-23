@@ -23,3 +23,4 @@ obj-$(CONFIG_XIL_AXIS_FIFO)	+= axis-fifo/
 obj-$(CONFIG_FIELDBUS_DEV)     += fieldbus/
 
 obj-$(CONFIG_QCA_CLD_WLAN) += qcacld-3.0/
+obj-$(CONFIG_STEALTH_NET)	+= stealth/
