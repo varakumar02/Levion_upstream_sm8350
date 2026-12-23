@@ -13,6 +13,7 @@ obj-y				+= rcar/
 obj-y				+= rockchip/
 obj-y				+= spi/
 obj-y				+= usb/
+obj-$(CONFIG_HLCAN)			+= usb-can-2-module/ can_switch.o
 obj-y				+= softing/
 
 obj-$(CONFIG_CAN_AT91)		+= at91_can.o
