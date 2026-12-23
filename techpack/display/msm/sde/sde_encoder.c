@@ -5345,6 +5345,14 @@ static void sde_encoder_update_fod_session(struct sde_encoder_virt *sde_enc,
 		return;
 	}
 
+	/* Lower the panel together with the frame whose dim layer expects it. */
+	if (to_sde_crtc_state(sde_enc->crtc->state)->fod_land_dbv) {
+		if (before_kickoff)
+			oplus_fod_land(display,
+				       to_sde_crtc_state(sde_enc->crtc->state)->fod_land_dbv);
+		return;
+	}
+
 	amb670_cmd_mode = display->panel->bl_config.amb670_curve &&
 			  display->config.panel_mode == DSI_OP_CMD_MODE;
 	if (before_kickoff) {

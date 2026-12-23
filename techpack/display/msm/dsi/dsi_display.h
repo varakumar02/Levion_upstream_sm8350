@@ -691,7 +691,11 @@ int dsi_display_set_backlight_locked(struct dsi_display *display, u32 bl_lvl);
  * @display:            Handle to display.
  * @te_check_override:	Whether check for TE from panel or default check
  */
-u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod);
+u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod, u32 *land_dbv,
+		       u32 *dark_dbv);
+u32 oplus_fod_level_dbv(const struct dsi_display *display);
+u32 oplus_fod_dark_code(u32 dbv, u32 level_dbv, u32 alpha, u32 color, u32 code);
+void oplus_fod_land(struct dsi_display *display, u32 dbv);
 int dsi_display_cmd_engine_enable(struct dsi_display *display);
 int dsi_display_cmd_engine_disable(struct dsi_display *display);
 bool oplus_fod_session_dim(const struct dsi_display *display, bool pressed);

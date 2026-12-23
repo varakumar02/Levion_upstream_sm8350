@@ -552,6 +552,10 @@ struct sde_line_insertion_param {
  * @cached_cwb_enc_mask  : cached encoder mask populated during atomic_check if CWB is enabled
  * @dim_layer: Dim layer configs
  * @fod_dim_layer: Kernel-managed OnePlus fingerprint dim layer
+ * @fod_land_dbv: Panel brightness for this frame on the way down after a fingerprint
+ * @fod_dark_dbv: Panel brightness to correct dark colors for during a fingerprint
+ * @fod_level_dbv: Panel brightness without the fingerprint light
+ * @fod_keep_pcc: Color correction stays on under the fingerprint light
  * @fod_pressed: Fingerprint illumination plane is visible in this commit
  * @num_ds: Number of destination scalers to be configured
  * @num_ds_enabled: Number of destination scalers enabled
@@ -593,6 +597,10 @@ struct sde_crtc_state {
 	uint32_t cached_cwb_enc_mask;
 	struct sde_hw_dim_layer dim_layer[SDE_MAX_DIM_LAYERS];
 	struct sde_hw_dim_layer fod_dim_layer;
+	u32 fod_land_dbv;
+	u32 fod_dark_dbv;
+	u32 fod_level_dbv;
+	bool fod_keep_pcc;
 	bool fod_pressed;
 	uint32_t num_ds;
 	uint32_t num_ds_enabled;

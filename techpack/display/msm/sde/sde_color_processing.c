@@ -18,6 +18,7 @@
 #include "sde_ad4.h"
 #include "sde_hw_interrupts.h"
 #include "sde_core_irq.h"
+#include "dsi_display.h"
 #include "dsi_panel.h"
 #include "sde_hw_color_proc_common_v4.h"
 #include "sde_vm.h"
@@ -253,6 +254,64 @@ static int _set_dspp_vlut_feature(struct sde_hw_dspp *hw_dspp,
 	return ret;
 }
 
+/*
+ * Color correction while the fingerprint dim layer is shown. The correction set
+ * by userspace, such as the white balance or the night light, stays in place
+ * unless fod_keep_pcc is off. fod_color_gain trims red, green and blue in 1/1000
+ * to cancel a tint of the panel in HBM.
+ */
+static bool fod_keep_pcc = true;
+module_param(fod_keep_pcc, bool, 0644);
+static unsigned int fod_color_gain[3] = { 1000, 1000, 1000 };
+module_param_array(fod_color_gain, uint, NULL, 0644);
+
+#define FOD_PCC_BITS	18
+#define FOD_PCC_ONE	BIT(15)
+
+static u32 _sde_cp_scale_pcc(u32 coeff, u32 gain)
+{
+	s32 value = sign_extend32(coeff, FOD_PCC_BITS - 1);
+
+	return div_s64((s64)value * min(gain, 1000U), 1000) &
+		GENMASK(FOD_PCC_BITS - 1, 0);
+}
+
+static void _sde_cp_fod_pcc(struct sde_hw_cp_cfg *hw_cfg, struct drm_msm_pcc *pcc,
+			    bool keep)
+{
+	struct drm_msm_pcc_coeff *rows[] = { &pcc->r, &pcc->g, &pcc->b };
+	u32 gain[3];
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(gain); i++)
+		gain[i] = READ_ONCE(fod_color_gain[i]);
+
+	if (!keep || !READ_ONCE(fod_keep_pcc))
+		hw_cfg->payload = NULL;
+	if (gain[0] == 1000 && gain[1] == 1000 && gain[2] == 1000)
+		return;
+	if (hw_cfg->payload && hw_cfg->len != sizeof(*pcc))
+		return;
+
+	if (hw_cfg->payload) {
+		/* The cached correction must come back unchanged after the press. */
+		memcpy(pcc, hw_cfg->payload, sizeof(*pcc));
+	} else {
+		memset(pcc, 0, sizeof(*pcc));
+		pcc->r.r = FOD_PCC_ONE;
+		pcc->g.g = FOD_PCC_ONE;
+		pcc->b.b = FOD_PCC_ONE;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(rows); i++) {
+		rows[i]->r = _sde_cp_scale_pcc(rows[i]->r, gain[i]);
+		rows[i]->g = _sde_cp_scale_pcc(rows[i]->g, gain[i]);
+		rows[i]->b = _sde_cp_scale_pcc(rows[i]->b, gain[i]);
+	}
+	hw_cfg->payload = pcc;
+	hw_cfg->len = sizeof(*pcc);
+}
+
 static int _set_dspp_pcc_feature(struct sde_hw_dspp *hw_dspp,
 				struct sde_hw_cp_cfg *hw_cfg,
 				struct sde_crtc *hw_crtc)
@@ -262,9 +321,17 @@ static int _set_dspp_pcc_feature(struct sde_hw_dspp *hw_dspp,
 	if (!hw_dspp || !hw_dspp->ops.setup_pcc)
 		ret = -EINVAL;
 	else {
+		void *payload = hw_cfg->payload;
+		u32 len = hw_cfg->len;
+		struct drm_msm_pcc pcc;
+
 		if (to_sde_crtc_state(hw_crtc->base.state)->fod_dim_layer.rect.w)
-			hw_cfg->payload = NULL;
+			_sde_cp_fod_pcc(hw_cfg, &pcc,
+					to_sde_crtc_state(hw_crtc->base.state)->fod_keep_pcc);
 		hw_dspp->ops.setup_pcc(hw_dspp, hw_cfg);
+		/* The same configuration goes to the next mixer. */
+		hw_cfg->payload = payload;
+		hw_cfg->len = len;
 	}
 	return ret;
 }
@@ -282,6 +349,26 @@ static int _set_dspp_igc_feature(struct sde_hw_dspp *hw_dspp,
 	return ret;
 }
 
+static bool fod_dark_fix = true;
+module_param(fod_dark_fix, bool, 0644);
+
+static struct drm_msm_pgc_lut fod_gc_lut;
+
+/* Correct dark colors. The table packs two neighbouring entries into every word. */
+static void _sde_cp_fod_gc_table(u32 *out, const u32 *lut,
+				 const struct sde_crtc_state *cstate, u32 color)
+{
+	u32 dbv = cstate->fod_dark_dbv, level = cstate->fod_level_dbv;
+	u32 alpha = cstate->fod_dim_layer.color_fill.color_3;
+	u32 i, low, high = 0;
+
+	for (i = 0; i < PGC_TBL_LEN; i++) {
+		low = max(high, oplus_fod_dark_code(dbv, level, alpha, color, lut[i] & U16_MAX));
+		high = max(low, oplus_fod_dark_code(dbv, level, alpha, color, lut[i] >> 16));
+		out[i] = low | high << 16;
+	}
+}
+
 static int _set_dspp_gc_feature(struct sde_hw_dspp *hw_dspp,
 			       struct sde_hw_cp_cfg *hw_cfg,
 			       struct sde_crtc *hw_crtc)
@@ -290,8 +377,23 @@ static int _set_dspp_gc_feature(struct sde_hw_dspp *hw_dspp,
 
 	if (!hw_dspp || !hw_dspp->ops.setup_gc)
 		ret = -EINVAL;
-	else
+	else {
+		const struct drm_msm_pgc_lut *lut = hw_cfg->payload;
+		void *payload = hw_cfg->payload;
+
+		/* Only the crtc of the built-in panel sets this, crtc_cp_lock guards the table. */
+		const struct sde_crtc_state *cstate = to_sde_crtc_state(hw_crtc->base.state);
+
+		if (cstate->fod_dark_dbv && READ_ONCE(fod_dark_fix) && lut && hw_cfg->len == sizeof(*lut)) {
+			fod_gc_lut.flags = lut->flags;
+			_sde_cp_fod_gc_table(fod_gc_lut.c0, lut->c0, cstate, 1);
+			_sde_cp_fod_gc_table(fod_gc_lut.c1, lut->c1, cstate, 2);
+			_sde_cp_fod_gc_table(fod_gc_lut.c2, lut->c2, cstate, 0);
+			hw_cfg->payload = &fod_gc_lut;
+		}
 		hw_dspp->ops.setup_gc(hw_dspp, hw_cfg);
+		hw_cfg->payload = payload;
+	}
 	return ret;
 }
 
@@ -2369,17 +2471,21 @@ void sde_cp_crtc_apply_properties(struct drm_crtc *crtc,
 	mutex_lock(&sde_crtc->crtc_cp_lock);
 	_sde_clear_ltm_merge_mode(sde_crtc);
 
-	if (old_state && !!cstate->fod_dim_layer.rect.w !=
-			 !!to_sde_crtc_state(old_state)->fod_dim_layer.rect.w) {
-		/* Reapply cached PCC when fingerprint compensation takes over or ends. */
+	if (old_state) {
+		struct sde_crtc_state *old_cstate = to_sde_crtc_state(old_state);
+		bool pcc = !!cstate->fod_dim_layer.rect.w != !!old_cstate->fod_dim_layer.rect.w;
+		bool gc = cstate->fod_dark_dbv != old_cstate->fod_dark_dbv ||
+			  cstate->fod_level_dbv != old_cstate->fod_level_dbv;
+
+		/* Reapply the cached tables when fingerprint compensation starts or ends. */
 		list_for_each_entry(prop_node, &sde_crtc->cp_feature_list, cp_feature_list) {
-			if (prop_node->feature != SDE_CP_CRTC_DSPP_PCC)
+			if (!(pcc && prop_node->feature == SDE_CP_CRTC_DSPP_PCC) &&
+			    !(gc && prop_node->feature == SDE_CP_CRTC_DSPP_GC))
 				continue;
 
 			list_del_init(&prop_node->cp_active_list);
 			if (list_empty(&prop_node->cp_dirty_list))
 				_sde_cp_update_list(prop_node, sde_crtc, true);
-			break;
 		}
 	}
 

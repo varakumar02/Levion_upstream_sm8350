@@ -22,6 +22,7 @@
 #include <soc/oplus/touchpanel_event_notify.h>
 
 #include "dsi_display.h"
+#include "dsi_panel_amb670_fod.h"
 #include "sde_crtc.h"
 
 #define PANEL_IOCTL_SET_AOD		_IOW('o', 0x08, unsigned int)
@@ -54,6 +55,46 @@ module_param(fod_exit_after_frame, bool, 0644);
 static unsigned int fod_doze_wait_ms = 100;
 module_param(fod_doze_wait_ms, uint, 0644);
 static unsigned long fod_doze_deadline;
+
+/*
+ * Light the AMB670 with the first touch. Otherwise it is lit as soon as userspace
+ * arms the session, which is already on the page before the add fingerprint screen.
+ */
+static bool fod_press_only = true;
+module_param(fod_press_only, bool, 0644);
+
+/* Added to the dim alpha from the panel table in 1/16 steps: positive is darker. */
+static int fod_dim_trim;
+module_param(fod_dim_trim, int, 0644);
+
+/*
+ * Leaving HBM at once makes dark colors glow green until the panel supply has
+ * settled. Go down over this time instead, zero turns it off. The brightness and
+ * the dim layer change together, so that the picture stays the same.
+ */
+static unsigned int fod_land_ms = 1000;
+module_param(fod_land_ms, uint, 0644);
+/* Start the way down slowly, the panel follows fast changes at a high DBV late. */
+static bool fod_land_ease = true;
+module_param(fod_land_ease, bool, 0644);
+/*
+ * In this DBV range the panel shows dark colors too bright and green or not at
+ * all, and no table evens that out. Pass it within one frame.
+ */
+static unsigned int fod_land_skip[2] = { 20, 1200 };
+module_param_array(fod_land_skip, uint, NULL, 0644);
+/*
+ * Added to dark red, green and blue codes while the panel is bright. A camera does
+ * not see the tint of colors this dark, these were matched by eye.
+ */
+static int fod_press_trim[3] = { 1, 1, 1 };
+module_param_array(fod_press_trim, int, NULL, 0644);
+#define FOD_LAND_TOP_LEVEL	2047
+/* A pause between frames counts as this long, so that the next one does not jump. */
+#define FOD_LAND_FRAME_MS	40
+static ktime_t fod_land_time;
+static u32 fod_land_frames;
+static u32 fod_land_passed;
 
 static unsigned int fod_press_retries;
 static void oplus_fod_retry_press(struct work_struct *work);
@@ -177,11 +218,13 @@ static ssize_t dim_alpha_show(struct kobject *kobj,
 			      struct kobj_attribute *attr, char *buf)
 {
 	struct dsi_display *display = READ_ONCE(fod_display);
+	u32 land_dbv, dark_dbv;
 	u8 alpha = 0;
 
 	if (display && READ_ONCE(display->panel->fingerprint_hbm))
 		alpha = oplus_fod_dim_alpha(display,
-					  READ_ONCE(display->panel->fingerprint_hbm_aod));
+					    READ_ONCE(display->panel->fingerprint_hbm_aod),
+					    &land_dbv, &dark_dbv);
 
 	return sysfs_emit(buf, "%u\n", alpha);
 }
@@ -358,7 +401,7 @@ static int oplus_fod_set_hbm_locked(struct dsi_display *display, bool enabled)
 	int ret, clock_ret;
 
 	lockdep_assert_held(&panel->panel_lock);
-	if (panel->fingerprint_hbm == enabled)
+	if (panel->fingerprint_hbm == enabled && !(enabled && panel->fingerprint_land_dbv))
 		return 0;
 
 	ret = dsi_display_clk_ctrl(display->dsi_clk_handle,
@@ -418,22 +461,42 @@ static bool oplus_fod_uses_session_hbm(const struct dsi_panel *panel)
 
 static bool oplus_fod_press_only(const struct dsi_panel *panel)
 {
-	return panel->bl_config.fod_session && !panel->bl_config.amb670_curve;
+	return panel->bl_config.fod_session &&
+		(!panel->bl_config.amb670_curve || READ_ONCE(fod_press_only));
+}
+
+/* The panel is in HBM and not on its way down. */
+static bool oplus_fod_in_hbm(const struct dsi_panel *panel)
+{
+	return READ_ONCE(panel->fingerprint_hbm) && !READ_ONCE(panel->fingerprint_land_dbv);
+}
+
+static bool oplus_fod_landing(const struct dsi_display *display)
+{
+	return !READ_ONCE(fod_armed) && READ_ONCE(display->panel->fingerprint_landing) &&
+		oplus_fod_uses_session_hbm(display->panel);
 }
 
 bool oplus_fod_session_dim(const struct dsi_display *display, bool pressed)
 {
+	if (display && display == READ_ONCE(fod_display) && oplus_fod_landing(display) &&
+	    READ_ONCE(display->panel->bl_config.bl_level))
+		return true;
+
 	return display && display == READ_ONCE(fod_display) && READ_ONCE(fod_armed) &&
 		oplus_fod_uses_session_hbm(display->panel) &&
-		(pressed || !oplus_fod_press_only(display->panel)) &&
+		(pressed || !oplus_fod_press_only(display->panel) ||
+		 /* The finger may leave the screen before userspace ends the session. */
+		 (display->panel->bl_config.amb670_curve &&
+		  READ_ONCE(display->panel->fingerprint_hbm))) &&
 		READ_ONCE(display->panel->bl_config.bl_level);
 }
 
 bool oplus_fod_hbm_pending(const struct dsi_display *display)
 {
 	/* Callers have already seen the dim layer in this frame. */
-	return oplus_fod_session_dim(display, true) &&
-		!READ_ONCE(display->panel->fingerprint_hbm);
+	return oplus_fod_session_dim(display, true) && !oplus_fod_landing(display) &&
+		!oplus_fod_in_hbm(display->panel);
 }
 
 void oplus_fod_start_session(struct dsi_display *display)
@@ -503,8 +566,7 @@ void oplus_fod_complete_frame(struct dsi_display *display, bool pressed)
 	    !oplus_fod_uses_session_hbm(display->panel))
 		return;
 
-	if (!pressed || (READ_ONCE(fod_armed) &&
-			 READ_ONCE(display->panel->fingerprint_hbm)))
+	if (!pressed || (READ_ONCE(fod_armed) && oplus_fod_in_hbm(display->panel)))
 		oplus_fod_notify(pressed);
 }
 
@@ -553,7 +615,16 @@ static bool oplus_fod_defer_release(struct dsi_display *display, struct drm_crtc
 	bool pending;
 
 	mutex_lock(&panel->panel_lock);
-	pending = panel->fingerprint_hbm_release_pending;
+	pending = panel->fingerprint_hbm_release_pending || panel->fingerprint_landing;
+	if (!pending && READ_ONCE(fod_land_ms) && panel->bl_config.amb670_curve &&
+	    panel->bl_config.fod_session && panel->fingerprint_hbm &&
+	    !panel->sunlight_hbm && !panel->fingerprint_hbm_aod && panel->power_mode == SDE_MODE_DPMS_ON &&
+	    panel->bl_config.bl_level && panel->bl_config.bl_level < FOD_LAND_TOP_LEVEL &&
+	    to_sde_crtc_state(crtc->state)->fod_dim_layer.rect.w) {
+		WRITE_ONCE(fod_land_frames, 0);
+		WRITE_ONCE(panel->fingerprint_landing, true);
+		pending = true;
+	}
 	if (!pending && panel->bl_config.fod_session && panel->fingerprint_hbm &&
 	    panel->power_mode == SDE_MODE_DPMS_ON &&
 	    (!panel->fingerprint_hbm_aod ||
@@ -581,13 +652,20 @@ static bool oplus_fod_wait_vblank(struct drm_crtc *crtc)
 				  msecs_to_jiffies(FOD_VBLANK_TIMEOUT_MS));
 }
 
-static int oplus_fod_set_pressed(struct dsi_display *display, bool pressed)
+/* @disarm: the session ends with this release. */
+static int oplus_fod_set_pressed(struct dsi_display *display, bool pressed, bool disarm)
 {
 	struct dsi_panel *panel = display->panel;
 	struct drm_crtc *crtc;
 	int ret;
 
 	drm_modeset_lock_all(display->drm_dev);
+	/*
+	 * No frame is checked under these locks. One that saw the session disarmed,
+	 * but not yet on the way down, would go out bright and without the dim layer.
+	 */
+	if (disarm)
+		WRITE_ONCE(fod_armed, false);
 	if (!display->drm_conn || !display->drm_conn->state ||
 	    !display->drm_conn->state->crtc) {
 		ret = pressed ? -EAGAIN : oplus_fod_set_hbm(display, false);
@@ -675,7 +753,7 @@ static int oplus_fod_press(struct dsi_display *display)
 	    oplus_fod_uses_session_hbm(display->panel))
 		return oplus_fod_press_after_wake(display);
 
-	return oplus_fod_set_pressed(display, true);
+	return oplus_fod_set_pressed(display, true, false);
 }
 
 static void oplus_fod_retry_press(struct work_struct *work)
@@ -715,7 +793,7 @@ static long oplus_fod_fp_press_locked(bool enable)
 	cancel_delayed_work(&fod_press_work);
 	fod_doze_deadline = jiffies + msecs_to_jiffies(READ_ONCE(fod_doze_wait_ms));
 	ret = enable ? oplus_fod_press(fod_display) :
-		       oplus_fod_set_pressed(fod_display, false);
+		       oplus_fod_set_pressed(fod_display, false, false);
 	if (enable && ret == -EAGAIN) {
 		fod_press_retries = FOD_PRESS_RETRIES;
 		schedule_delayed_work(&fod_press_work, msecs_to_jiffies(FOD_PRESS_RETRY_MS));
@@ -754,16 +832,17 @@ static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long a
 	} else if (cmd == PANEL_IOCTL_SET_HBM) {
 		ret = oplus_sunlight_set_hbm(fod_display, enable);
 	} else if (cmd == PANEL_IOCTL_SET_DIMLAYER_HBM) {
-		WRITE_ONCE(fod_armed, enable);
 		if (enable) {
+			WRITE_ONCE(fod_armed, true);
 			cancel_delayed_work(&fod_release_work);
 			mutex_lock(&fod_display->panel->panel_lock);
 			WRITE_ONCE(fod_display->panel->fingerprint_hbm_release_pending, false);
+			WRITE_ONCE(fod_display->panel->fingerprint_landing, false);
 			mutex_unlock(&fod_display->panel->panel_lock);
 		} else {
 			fod_press_retries = 0;
 			cancel_delayed_work(&fod_press_work);
-			ret = oplus_fod_set_pressed(fod_display, false);
+			ret = oplus_fod_set_pressed(fod_display, false, true);
 		}
 	} else {
 		ret = oplus_fod_fp_press_locked(enable);
@@ -785,41 +864,24 @@ static struct miscdevice oplus_fod_device = {
 	.mode = 0600,
 };
 
-u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod)
+/* The table alpha in 1/16 steps, zero if there is none. */
+static u32 oplus_fod_table_alpha(const struct dsi_display *display, u32 brightness)
 {
-	const struct dsi_panel *panel;
 	const __be32 *table;
-	u32 brightness, last_level, last_alpha, level, alpha;
-	int length, i, mode;
-
-	/* The CRTC locks nest inside fod_lock on the fingerprint ioctl path. */
-	if (!display || display != READ_ONCE(fod_display) || !READ_ONCE(fod_armed))
-		return 0;
-
-	panel = display->panel;
-	if (READ_ONCE(panel->fingerprint_hbm_release_pending))
-		return 0;
-
-	mode = READ_ONCE(panel->power_mode);
-	if (aod && (mode == SDE_MODE_DPMS_LP1 || mode == SDE_MODE_DPMS_LP2))
-		return U8_MAX;
-
-	alpha = READ_ONCE(fod_dim_alpha_override);
-	if (alpha)
-		return alpha;
+	u32 last_level, last_alpha, level, alpha;
+	int length, i;
 
 	table = of_get_property(display->panel_node, "oplus,dsi-fod-brightness", &length);
 	if (!table || length < 2 * sizeof(*table) || length > 128 * sizeof(*table) ||
 	    length % (2 * sizeof(*table)))
 		return 0;
 
-	brightness = READ_ONCE(panel->bl_config.bl_level);
 	last_level = be32_to_cpu(table[0]);
 	last_alpha = be32_to_cpu(table[1]);
 	if (last_alpha > U8_MAX)
 		return 0;
 	if (brightness <= last_level)
-		return last_alpha;
+		return last_alpha * 16;
 
 	for (i = 2; i < length / sizeof(*table); i += 2) {
 		level = be32_to_cpu(table[i]);
@@ -827,13 +889,256 @@ u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod)
 		if (level <= last_level || alpha > U8_MAX || alpha > last_alpha)
 			return 0;
 		if (brightness <= level)
-			return last_alpha - mult_frac((u64)(brightness - last_level),
-					last_alpha - alpha, level - last_level);
+			return last_alpha * 16 -
+				DIV_ROUND_CLOSEST((brightness - last_level) *
+						  (last_alpha - alpha) * 16,
+						  level - last_level);
 		last_level = level;
 		last_alpha = alpha;
 	}
 
-	return last_alpha;
+	return last_alpha * 16;
+}
+
+/* The table rows around @dbv, returns the distance from the first one in 1/256. */
+static u32 oplus_fod_response(u32 dbv, const struct amb670_fod_response **row)
+{
+	const struct amb670_fod_response *r = amb670_fod_response;
+	u32 i;
+
+	dbv = clamp_t(u32, dbv, r[0].dbv, r[ARRAY_SIZE(amb670_fod_response) - 1].dbv);
+	for (i = 0; i < ARRAY_SIZE(amb670_fod_response) - 2 && dbv > r[i + 1].dbv; i++)
+		;
+	*row = &r[i];
+
+	return (dbv - r[i].dbv) * 256 / (r[i + 1].dbv - r[i].dbv);
+}
+
+/* How bright colors are at @dbv against the top of normal mode, in 1/32768. */
+static u32 oplus_fod_scale(u32 dbv)
+{
+	const struct amb670_fod_response *row;
+	u32 part = oplus_fod_response(dbv, &row);
+
+	return (row[0].scale * (256 - part) + row[1].scale * part) / 256;
+}
+
+/* What to send for amb670_fod_codes[@i], in 1/256. */
+static u32 oplus_fod_dark_point(const struct amb670_fod_response *row, u32 part, u32 color,
+				u32 i)
+{
+	return row[0].dark[color][i] * (256 - part) + row[1].dark[color][i] * part;
+}
+
+/*
+ * The code to send at @dbv for a dark color in the dimmed frame, so that it looks
+ * like it does without the dim layer at @level_dbv. @color is 0 for red, 1 for
+ * green and 2 for blue, @alpha is the opacity of the dim layer.
+ */
+u32 oplus_fod_dark_code(u32 dbv, u32 level_dbv, u32 alpha, u32 color, u32 code)
+{
+	const u32 last = amb670_fod_codes[AMB670_FOD_CODES - 1], open = U8_MAX - alpha;
+	const struct amb670_fod_response *row;
+	u32 part, i, x0, x1, y0, y1, value;
+
+	if (!code || code >= last || alpha >= U8_MAX)
+		return code;
+
+	/* What the panel makes of the color before dimming, in 1/256 of a code. */
+	value = code * 256 * U8_MAX / open;
+	if (value < last * 256) {
+		part = oplus_fod_response(level_dbv, &row);
+		for (i = 0; i < AMB670_FOD_CODES - 1 &&
+		     oplus_fod_dark_point(row, part, color, i) < value; i++)
+			;
+		x0 = i ? amb670_fod_codes[i - 1] : 0;
+		y0 = i ? oplus_fod_dark_point(row, part, color, i - 1) : 0;
+		x1 = amb670_fod_codes[i];
+		y1 = oplus_fod_dark_point(row, part, color, i);
+		value = x0 * 256 + (x1 - x0) * 256 * (value - y0) / (y1 - y0);
+	}
+	value = value * open / U8_MAX;
+	if (value >= last * 256)
+		return code;
+
+	part = oplus_fod_response(dbv, &row);
+	for (i = 0; value >= amb670_fod_codes[i] * 256; i++)
+		;
+	x0 = i ? amb670_fod_codes[i - 1] : 0;
+	y0 = i ? oplus_fod_dark_point(row, part, color, i - 1) : 0;
+	x1 = amb670_fod_codes[i];
+	y1 = oplus_fod_dark_point(row, part, color, i);
+
+	value = DIV_ROUND_CLOSEST(y0 + (y1 - y0) * (value - x0 * 256) / ((x1 - x0) * 256), 256);
+	if (dbv >= 100 && dbv != level_dbv)
+		value = clamp((int)value + READ_ONCE(fod_press_trim[color]), 0, (int)last);
+
+	return value;
+}
+
+/*
+ * The next step of the way down: the panel brightness and the dim alpha which
+ * brings it to the requested brightness. The brightness falls by the same part in
+ * equal times, a faster start makes dark colors flash green.
+ */
+static u8 oplus_fod_land_step(const struct dsi_display *display, u32 *dbv)
+{
+	u32 part = 0, bit, level, low, high, middle, target, scale, from, to;
+
+	level = dsi_panel_fod_dbv(display->panel, READ_ONCE(display->panel->bl_config.bl_level));
+	low = level;
+	high = AMB670_NORMAL_DBV_MAX;
+	target = oplus_fod_scale(low);
+
+	if (READ_ONCE(fod_land_frames)) {
+		s64 pause = ktime_ms_delta(ktime_get(), READ_ONCE(fod_land_time));
+		u32 time = max(READ_ONCE(fod_land_ms), 1U);
+
+		pause = clamp_t(s64, pause, 0, FOD_LAND_FRAME_MS);
+		part = min_t(u32, READ_ONCE(fod_land_passed) + pause, time) * 256 / time;
+		if (READ_ONCE(fod_land_ease))
+			part = part * part / 256;
+	}
+	if (part >= 256 || low >= high)
+		return 0;
+
+	/* from * (to / from) ^ (part / 256) */
+	from = AMB670_FOD_SCALE_MAX;
+	to = target;
+	for (bit = 128; bit; bit /= 2) {
+		scale = int_sqrt(from * to);
+		if (part & bit)
+			from = scale;
+		else
+			to = scale;
+	}
+
+	while (low < high) {
+		middle = (low + high) / 2;
+		if (oplus_fod_scale(middle) < from)
+			low = middle + 1;
+		else
+			high = middle;
+	}
+	if (low > READ_ONCE(fod_land_skip[0]) && low < READ_ONCE(fod_land_skip[1]))
+		low = max(level, READ_ONCE(fod_land_skip[0]));
+	*dbv = low;
+
+	/*
+	 * Keep the dim layer to the end. The brightness goes out before a frame only
+	 * with it, without it the panel would be bright for one frame.
+	 */
+	return max(U8_MAX - DIV_ROUND_CLOSEST(U8_MAX * target, oplus_fod_scale(low)), 1U);
+}
+
+void oplus_fod_land(struct dsi_display *display, u32 dbv)
+{
+	struct dsi_panel *panel;
+	int ret;
+
+	if (!display || display != READ_ONCE(fod_display))
+		return;
+
+	panel = display->panel;
+	mutex_lock(&panel->panel_lock);
+	ret = dsi_display_clk_ctrl(display->dsi_clk_handle, DSI_ALL_CLKS, DSI_CLK_ON);
+	if (!ret) {
+		ret = dsi_panel_land_fingerprint_hbm(panel, dbv);
+		dsi_display_clk_ctrl(display->dsi_clk_handle, DSI_ALL_CLKS, DSI_CLK_OFF);
+	}
+	if (!ret) {
+		ktime_t now = ktime_get();
+		u32 passed = 0;
+
+		if (fod_land_frames)
+			passed = fod_land_passed +
+				 clamp_t(s64, ktime_ms_delta(now, fod_land_time), 0,
+					 FOD_LAND_FRAME_MS);
+		WRITE_ONCE(fod_land_passed, passed);
+		WRITE_ONCE(fod_land_time, now);
+		WRITE_ONCE(fod_land_frames, fod_land_frames + 1);
+	} else {
+		dev_warn_ratelimited(&display->pdev->dev,
+				     "Could not lower fingerprint brightness: %d\n", ret);
+	}
+	mutex_unlock(&panel->panel_lock);
+}
+
+/* The panel lights, or is about to light, the sensor without HBM. */
+static bool oplus_fod_normal_light(const struct dsi_panel *panel)
+{
+	return READ_ONCE(panel->fingerprint_hbm) ? READ_ONCE(panel->fingerprint_normal_light) :
+						   dsi_panel_fod_normal_light(panel);
+}
+
+/* Dim strength in 1/16 of an alpha step. */
+static u32 oplus_fod_dim_alpha_fine(const struct dsi_display *display, bool aod)
+{
+	const struct dsi_panel *panel;
+	int mode, trim;
+	u32 alpha;
+
+	/* The CRTC locks nest inside fod_lock on the fingerprint ioctl path. */
+	if (!display || display != READ_ONCE(fod_display))
+		return 0;
+
+	panel = display->panel;
+	if (!READ_ONCE(fod_armed))
+		return 0;
+	if (READ_ONCE(panel->fingerprint_hbm_release_pending))
+		return 0;
+
+	mode = READ_ONCE(panel->power_mode);
+	if (aod && (mode == SDE_MODE_DPMS_LP1 || mode == SDE_MODE_DPMS_LP2))
+		return U8_MAX * 16;
+
+	alpha = READ_ONCE(fod_dim_alpha_override);
+	if (alpha)
+		return alpha * 16;
+
+	alpha = oplus_fod_table_alpha(display, READ_ONCE(panel->bl_config.bl_level));
+	if (!alpha || alpha == U8_MAX * 16)
+		return alpha;
+
+	/* The table is for HBM. */
+	if (!aod && oplus_fod_normal_light(panel))
+		alpha = U8_MAX * 16 -
+			DIV_ROUND_CLOSEST(U8_MAX * 16 * oplus_fod_scale(dsi_panel_fod_dbv(panel,
+						READ_ONCE(panel->bl_config.bl_level))),
+					  AMB670_FOD_SCALE_MAX);
+
+	trim = clamp(READ_ONCE(fod_dim_trim), -U8_MAX * 16, U8_MAX * 16);
+	return clamp((int)alpha + trim, 16, (U8_MAX - 1) * 16);
+}
+
+/* The panel brightness without the fingerprint light. */
+u32 oplus_fod_level_dbv(const struct dsi_display *display)
+{
+	return dsi_panel_fod_dbv(display->panel, READ_ONCE(display->panel->bl_config.bl_level));
+}
+
+/*
+ * @land_dbv: the panel brightness to set with this frame on the way down, or zero.
+ * @dark_dbv: the panel brightness to correct dark colors for, or zero.
+ */
+u8 oplus_fod_dim_alpha(const struct dsi_display *display, bool aod, u32 *land_dbv,
+		       u32 *dark_dbv)
+{
+	u8 alpha;
+
+	*land_dbv = 0;
+	*dark_dbv = 0;
+	if (display && display == READ_ONCE(fod_display) && oplus_fod_landing(display)) {
+		alpha = aod ? 0 : oplus_fod_land_step(display, land_dbv);
+		*dark_dbv = *land_dbv;
+		return alpha;
+	}
+
+	alpha = DIV_ROUND_CLOSEST(oplus_fod_dim_alpha_fine(display, aod), 16);
+	if (alpha && !aod && oplus_fod_normal_light(display->panel))
+		*dark_dbv = AMB670_NORMAL_DBV_MAX;
+
+	return alpha;
 }
 
 static ssize_t hbm_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)

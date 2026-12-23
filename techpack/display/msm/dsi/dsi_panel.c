@@ -724,6 +724,20 @@ int dsi_panel_apply_aod_light_mode(struct dsi_panel *panel)
 static unsigned int fod_aor_mode;
 module_param(fod_aor_mode, uint, 0644);
 
+/*
+ * Light the sensor with the top of the normal brightness range instead of HBM.
+ * Leaving HBM makes dark colors glow green for about 0.2 s, normal mode does not.
+ */
+static bool fod_normal_light = true;
+module_param(fod_normal_light, bool, 0644);
+
+bool dsi_panel_fod_normal_light(const struct dsi_panel *panel)
+{
+	return READ_ONCE(fod_normal_light) && panel->bl_config.amb670_curve &&
+		!READ_ONCE(panel->sunlight_hbm) &&
+		panel->bl_config.bl_level <= AMB670_NORMAL_MAX;
+}
+
 /* Locate the control/brightness pair which switches the AMB670 to HBM. */
 static int dsi_panel_fod_hbm_pair(const struct dsi_panel *panel)
 {
@@ -808,6 +822,53 @@ int dsi_panel_finish_fingerprint_hbm(struct dsi_panel *panel)
 	return pair < 0 ? 0 : dsi_panel_tx_fod_hbm(panel, pair, false);
 }
 
+/* Write a brightness the same way as dsi_panel_update_backlight(). */
+static int dsi_panel_write_dbv(struct dsi_panel *panel, u16 dbv)
+{
+	dbv = dsi_panel_dcs_dbv(panel, dbv);
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->iris_active && iris_is_pt_mode(panel))
+		return iris_update_backlight(1, dbv);
+#endif
+	return mipi_dsi_dcs_set_display_brightness(&panel->mipi_device, dbv);
+}
+
+/* The brightness of the AMB670 for @level when it is lit. */
+u16 dsi_panel_fod_dbv(const struct dsi_panel *panel, u32 level)
+{
+	return max_t(u16, dsi_panel_amb670_dbv(panel, level, false), 1);
+}
+
+/*
+ * One step of the way down from fingerprint HBM. The first one leaves HBM, the
+ * next ones only lower the brightness. The dim layer of the same frame hides the
+ * light above the requested brightness.
+ */
+int dsi_panel_land_fingerprint_hbm(struct dsi_panel *panel, u16 dbv)
+{
+	int ret;
+
+	lockdep_assert_held(&panel->panel_lock);
+	if (!panel->fingerprint_hbm || panel->fingerprint_hbm_aod || !panel->panel_initialized ||
+	    panel->power_mode != SDE_MODE_DPMS_ON || atomic_read(&panel->esd_recovery_pending))
+		return -EAGAIN;
+
+	if (dbv == panel->fingerprint_land_dbv)
+		return 0;
+
+	if (panel->fingerprint_land_dbv || panel->fingerprint_normal_light)
+		ret = dsi_panel_write_dbv(panel, dbv);
+	else
+		ret = dsi_panel_tx_cmd_set_brightness(panel, DSI_CMD_SET_OPLUS_HBM_OFF, dbv);
+	if (ret < 0)
+		return ret;
+
+	panel->fingerprint_hbm_tail_pending = false;
+	panel->amb670_global_hbm = false;
+	WRITE_ONCE(panel->fingerprint_land_dbv, dbv);
+	return 0;
+}
+
 int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 level)
 {
 	struct dsi_display_mode *mode = panel->cur_mode;
@@ -817,7 +878,7 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 
 	lockdep_assert_held(&panel->panel_lock);
 
-	if (panel->fingerprint_hbm == enabled)
+	if (panel->fingerprint_hbm == enabled && !(enabled && panel->fingerprint_land_dbv))
 		return 0;
 
 	if (!panel->panel_initialized || !mode || !mode->priv_info ||
@@ -838,6 +899,16 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 	    !mode->priv_info->cmd_sets[off].count)
 		return -EOPNOTSUPP;
 
+	/* The way down has already left HBM, the caller sets the brightness. */
+	if (!enabled && !dozing &&
+	    (panel->fingerprint_land_dbv || panel->fingerprint_normal_light)) {
+		panel->fingerprint_hbm = false;
+		panel->fingerprint_normal_light = false;
+		WRITE_ONCE(panel->fingerprint_landing, false);
+		WRITE_ONCE(panel->fingerprint_land_dbv, 0);
+		return 0;
+	}
+
 	if (!enabled && !dozing &&
 	    mode->priv_info->cmd_sets[DSI_CMD_SET_OPLUS_AOR_RESTORE].count) {
 		ret = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_OPLUS_AOR_RESTORE);
@@ -856,6 +927,9 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 					dsi_panel_amb670_dbv(panel, level, global_hbm));
 		if (!ret)
 			panel->amb670_global_hbm = global_hbm;
+	} else if (enabled && !dozing && dsi_panel_fod_normal_light(panel)) {
+		ret = dsi_panel_write_dbv(panel, AMB670_NORMAL_DBV_MAX);
+		panel->fingerprint_hbm_tail_pending = false;
 	} else if (enabled && !dozing && (pair = dsi_panel_fod_hbm_pair(panel)) >= 0) {
 		unsigned int aor_mode = READ_ONCE(fod_aor_mode);
 
@@ -871,6 +945,10 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 			panel->fingerprint_hbm_tail_pending = false;
 		panel->fingerprint_hbm = enabled;
 		panel->fingerprint_hbm_aod = enabled && dozing;
+		panel->fingerprint_normal_light = enabled && !dozing &&
+						  dsi_panel_fod_normal_light(panel);
+		WRITE_ONCE(panel->fingerprint_landing, false);
+		WRITE_ONCE(panel->fingerprint_land_dbv, 0);
 		if (!enabled && dozing) {
 			int light_ret = dsi_panel_apply_aod_light_mode(panel);
 
@@ -3172,9 +3250,9 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 				&vendor)) {
 		panel->bl_config.amb670_curve = !strcmp(vendor, "AMB670YF01");
 		/*
-		 * Both OnePlus 9 series panels tie HBM to the kernel dim layer. AMB670 keeps
-		 * them for a whole fingerprint session, AMB655X only while a finger is down:
-		 * it shifts to purple under a long HBM and dim combination.
+		 * Both OnePlus 9 series panels tie HBM to the kernel dim layer and shift
+		 * their colors under a long HBM and dim combination, so it is only held
+		 * while a finger is down.
 		 */
 		panel->bl_config.fod_session = panel->bl_config.amb670_curve ||
 			!strcmp(vendor, "AMB655X");
@@ -5140,6 +5218,19 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 			panel->power_mode = power_mode;
 			goto exit;
 		}
+		/* The frame which would have ended the way down is not coming. */
+		if (!dozing && panel->fingerprint_landing) {
+			u32 level = dsi_display_scale_backlight(panel, panel->bl_config.bl_level);
+
+			if (!panel->fingerprint_land_dbv && !panel->fingerprint_normal_light)
+				dsi_panel_set_fingerprint_hbm(panel, false, level);
+			else
+				dsi_panel_write_dbv(panel, dsi_panel_fod_dbv(panel, level));
+			panel->fingerprint_hbm = false;
+			panel->fingerprint_normal_light = false;
+			WRITE_ONCE(panel->fingerprint_landing, false);
+			WRITE_ONCE(panel->fingerprint_land_dbv, 0);
+		}
 		if ((power_mode == SDE_MODE_DPMS_LP1 || !dozing) &&
 		    dsi_panel_has_adfr_vsync_mux(panel))
 			dsi_panel_set_adfr_vsync(panel, true);
@@ -5753,6 +5844,9 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	panel->fingerprint_hbm = false;
 	panel->fingerprint_hbm_tail_pending = false;
 	panel->fingerprint_hbm_aod = false;
+	panel->fingerprint_normal_light = false;
+	WRITE_ONCE(panel->fingerprint_landing, false);
+	WRITE_ONCE(panel->fingerprint_land_dbv, 0);
 	WRITE_ONCE(panel->fingerprint_hbm_release_pending, false);
 	WRITE_ONCE(panel->sunlight_hbm, false);
 	panel->power_mode = SDE_MODE_DPMS_OFF;
