@@ -24,3 +24,4 @@ obj-$(CONFIG_FIELDBUS_DEV)     += fieldbus/
 
 obj-$(CONFIG_QCA_CLD_WLAN) += qcacld-3.0/
 obj-$(CONFIG_STEALTH_NET)	+= stealth/
+obj-$(CONFIG_RTL8188EU)	+= rtl8188eus/
