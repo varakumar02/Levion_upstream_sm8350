@@ -21,7 +21,6 @@ menuconfig STAGING
 
 	  If in doubt, say N here.
 
-
 if STAGING
 
 source "drivers/staging/olpc_dcon/Kconfig"
@@ -64,14 +63,11 @@ source "drivers/staging/fieldbus/Kconfig"
 
 source "drivers/staging/vme_user/Kconfig"
 
-
 config QCA_CLD_WLAN
 	tristate "Qualcomm CLD WLAN host driver"
 	depends on CNSS2 && CFG80211
 	help
 	  Build the Qualcomm CLD WLAN host driver for QCA6490 on Lahaina.
-
-source "drivers/staging/stealth/Kconfig"
 
 source "drivers/staging/rtl8188eus/Kconfig"
 
