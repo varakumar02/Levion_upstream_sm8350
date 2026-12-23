@@ -73,4 +73,6 @@ config QCA_CLD_WLAN
 
 source "drivers/staging/stealth/Kconfig"
 
+source "drivers/staging/rtl8188eus/Kconfig"
+
 endif # STAGING
