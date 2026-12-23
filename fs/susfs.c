@@ -374,6 +374,19 @@ __attribute__((hot)) bool susfs_is_inode_sus_path(struct inode *inode)
 		return false;
 	}
 
+	if (unlikely(S_ISSOCK(inode->i_mode) && susfs_is_current_app_uid())) {
+		struct dentry *dentry;
+		rcu_read_lock();
+		dentry = hlist_entry_safe(READ_ONCE(inode->i_dentry.first),
+					  struct dentry, d_u.d_alias);
+		if (dentry && !strcmp(dentry->d_name.name, "adbd") &&
+		    dentry->d_parent && !strcmp(dentry->d_parent->d_name.name, "socket")) {
+			rcu_read_unlock();
+			return true;
+		}
+		rcu_read_unlock();
+	}
+
 	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
 		fi = get_fuse_inode(inode);
 		if (!fi || !fi->inode.i_mapping) {
