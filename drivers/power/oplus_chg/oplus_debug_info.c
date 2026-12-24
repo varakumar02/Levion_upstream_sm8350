@@ -361,7 +361,7 @@ struct warp_charge_strategy *g_warp_charge_strategy_p[OPLUS_FASTCHG_OUTPUT_POWER
 };
 #endif
 
-static struct oplus_chg_debug_notify_policy oplus_chg_debug_notify_policy[] = {
+static struct oplus_chg_debug_notify_policy oplus_chg_debug_notify_policy[OPLUS_NOTIFY_CHG_MAX_CNT] = {
 	[OPLUS_NOTIFY_BATT_SOC_CAPCITY_LOAD_JUMP]             = {OPLUS_CHG_NOTIFY_ONCE,          1,    1,      -1},
 	[OPLUS_NOTIFY_BATT_UI_SOC_CAPCITY_LOAD_JUMP]          = {OPLUS_CHG_NOTIFY_ONCE,          1,    1,      -1},
 	[OPLUS_NOTIFY_BATT_SOC_CAPCITY_JUMP]                  = {OPLUS_CHG_NOTIFY_REPEAT,        1,    1,      -1},
@@ -907,7 +907,7 @@ static int oplus_chg_reset_chg_cnt(int index)
 {
 	unsigned long flags;
 
-	if ((index < 0) && (index >= OPLUS_NOTIFY_CHG_MAX_CNT))
+	if ((index < 0) || (index >= OPLUS_NOTIFY_CHG_MAX_CNT))
 		return -1;
 
 	spin_lock_irqsave(&oplus_chg_debug_info.nflag_lock, flags);
