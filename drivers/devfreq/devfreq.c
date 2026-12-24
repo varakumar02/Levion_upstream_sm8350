@@ -1220,6 +1220,9 @@ int devfreq_resume_device(struct devfreq *devfreq)
 }
 EXPORT_SYMBOL(devfreq_resume_device);
 
+/* Set while devfreq_suspend() is in effect. A sleep attempt that fails early only calls resume. */
+static bool devfreq_suspended;
+
 /**
  * devfreq_suspend() - Suspend devfreq governors and devices
  *
@@ -1234,6 +1237,7 @@ void devfreq_suspend(void)
 	int ret;
 
 	mutex_lock(&devfreq_list_lock);
+	devfreq_suspended = true;
 	list_for_each_entry(devfreq, &devfreq_list, node) {
 		ret = devfreq_suspend_device(devfreq);
 		if (ret)
@@ -1255,12 +1259,16 @@ void devfreq_resume(void)
 	int ret;
 
 	mutex_lock(&devfreq_list_lock);
+	if (!devfreq_suspended)
+		goto out;
+	devfreq_suspended = false;
 	list_for_each_entry(devfreq, &devfreq_list, node) {
 		ret = devfreq_resume_device(devfreq);
 		if (ret)
 			dev_warn(&devfreq->dev,
 				 "failed to resume devfreq device\n");
 	}
+out:
 	mutex_unlock(&devfreq_list_lock);
 }
 
