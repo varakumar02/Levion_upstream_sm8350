@@ -3105,7 +3105,6 @@ static ssize_t health_monitor_control(struct file *file, const char __user *buf,
 	char buffer[4] = {0};
 	int tmp = 0;
 
-	mutex_lock(&ts->mutex);
 	if (count > 2) {
 		return count;
 	}
@@ -3114,6 +3113,7 @@ static ssize_t health_monitor_control(struct file *file, const char __user *buf,
 		return count;
 	}
 
+	mutex_lock(&ts->mutex);
 	if (1 == sscanf(buffer, "%d", &tmp) && tmp == 0) {
 		tp_healthinfo_clear(monitor_data);
 	} else {
