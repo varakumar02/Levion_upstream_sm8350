@@ -105,7 +105,7 @@ static inline int wcd938x_slave_get_slave_ch_val(int ch)
 {
 	int i;
 
-	for (i = 0; i < WCD938X_MAX_SLAVE_CH_TYPES; i++)
+	for (i = 0; i < ARRAY_SIZE(swr_slv_tx_ch_idx); i++)
 		if (ch == swr_slv_tx_ch_idx[i].ch_type)
 			return swr_slv_tx_ch_idx[i].index;
 
