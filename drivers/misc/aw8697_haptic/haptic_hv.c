@@ -4117,7 +4117,7 @@ static ssize_t ram_update_show(struct device *dev,
 	aw_haptic->func->ram_init(aw_haptic, true);
 	aw_haptic->func->play_stop(aw_haptic);
 	aw_haptic->func->set_ram_addr(aw_haptic, aw_haptic->ram.base_addr);
-	len += snprintf(buf + len, PAGE_SIZE - len, "aw_haptic_ram:\n");
+	len += scnprintf(buf + len, PAGE_SIZE - len, "aw_haptic_ram:\n");
 	while (i < aw_haptic->ram.len) {
 		if ((aw_haptic->ram.len - i) < AW_RAMDATA_RD_BUFFER_SIZE)
 			size = aw_haptic->ram.len - i;
@@ -4126,12 +4126,12 @@ static ssize_t ram_update_show(struct device *dev,
 
 		aw_haptic->func->get_ram_data(aw_haptic, ram_data, size);
 		for (j = 0; j < size; j++) {
-			len += snprintf(buf + len, PAGE_SIZE - len,
+			len += scnprintf(buf + len, PAGE_SIZE - len,
 					"0x%02X,", ram_data[j]);
 		}
 		i += size;
 	}
-	len += snprintf(buf + len, PAGE_SIZE - len, "\n");
+	len += scnprintf(buf + len, PAGE_SIZE - len, "\n");
 	/* RAMINIT Disable */
 	aw_haptic->func->ram_init(aw_haptic, false);
 	return len;
@@ -4685,10 +4685,10 @@ static ssize_t awrw_show(struct device *dev, struct device_attribute *attr,
 		return -ERANGE;
 	}
 	for (i = 0; i < aw_haptic->i2c_info.reg_num; i++) {
-		len += snprintf(buf + len, PAGE_SIZE - len,
+		len += scnprintf(buf + len, PAGE_SIZE - len,
 				"0x%02x,", aw_haptic->i2c_info.reg_data[i]);
 	}
-	len += snprintf(buf + len - 1, PAGE_SIZE - len, "\n");
+	len += scnprintf(buf + len - 1, PAGE_SIZE - len, "\n");
 	return len;
 }
 
@@ -5736,6 +5736,8 @@ static ssize_t aw_file_write(struct file *filp, const char *buff, size_t len,
 	int ret = 0;
 	unsigned char *pbuff = NULL;
 
+	if (!len)
+		return 0;
 	pbuff = (unsigned char *)kzalloc(len, GFP_KERNEL);
 	if (pbuff == NULL) {
 		aw_dev_err("%s: alloc memory fail\n", __func__);
@@ -5989,7 +5991,7 @@ static ssize_t proc_vibration_style_write(struct file *filp, const char __user *
 	int rc = 0;
 	int val;
 
-	buffer = (char *)kzalloc(count, GFP_KERNEL);
+	buffer = (char *)kzalloc(count + 1, GFP_KERNEL);
 	if(buffer == NULL) {
 		aw_dev_err("%s: alloc memory fail\n", __func__);
 		return count;

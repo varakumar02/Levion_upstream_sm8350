@@ -5976,7 +5976,7 @@ const struct firmware *aw8697_old_work_file_load_accord_f0(struct aw8697 *aw8697
          || aw8697->rtp_file_num == AW8697_WAVEFORM_INDEX_HIGH_TEMP)
     {
 #ifdef CONFIG_OPLUS_HAPTIC_OOS
-        if (aw8697->device_id == 815 || aw8697->device_id == 1815) {
+        if (aw8697->device_id == 815 || aw8697->device_id == 1815 || aw8697->device_id == 9595) {
 #else
         if (aw8697->device_id == 815 || aw8697->device_id == 9595) {
 #endif
@@ -7785,7 +7785,7 @@ static ssize_t proc_vibration_style_write(struct file *filp, const char __user *
 	int val;
 	int rc = 0;
 
-	buffer = (char *)kzalloc(count, GFP_KERNEL);
+	buffer = (char *)kzalloc(count + 1, GFP_KERNEL);
 	if(buffer == NULL) {
 		dev_err(aw8697->dev, "%s: alloc memory fail\n", __func__);
 		return count;
@@ -7834,6 +7834,8 @@ static ssize_t aw8697_file_write(struct file* filp, const char* buff, size_t len
     int ret = 0;
     unsigned char *pbuff = NULL;
 
+    if (!len)
+        return 0;
     pbuff = (unsigned char *)kzalloc(len, GFP_KERNEL);
     if(pbuff == NULL) {
         dev_err(aw8697->dev, "%s: alloc memory fail\n", __func__);
