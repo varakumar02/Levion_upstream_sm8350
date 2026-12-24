@@ -26,6 +26,11 @@
 	LEMONADE_BOARD_PROPERTIES
 };
 
+/* This PMIC is not fitted on the OnePlus 9 */
+&pmr735b {
+	status = "disabled";
+};
+
 &rf_cable {
 	cable-gpios = <&tlmm 165 GPIO_ACTIVE_HIGH>,
 		      <&tlmm 27 GPIO_ACTIVE_HIGH>,
