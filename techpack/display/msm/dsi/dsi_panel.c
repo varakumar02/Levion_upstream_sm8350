@@ -735,7 +735,7 @@ bool dsi_panel_fod_normal_light(const struct dsi_panel *panel)
 {
 	return READ_ONCE(fod_normal_light) && panel->bl_config.amb670_curve &&
 		!READ_ONCE(panel->sunlight_hbm) &&
-		panel->bl_config.bl_level <= AMB670_NORMAL_MAX;
+		panel->bl_config.bl_level <= AMB670_600_NIT_LEVEL;
 }
 
 /* Locate the control/brightness pair which switches the AMB670 to HBM. */

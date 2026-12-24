@@ -89,7 +89,8 @@ module_param_array(fod_land_skip, uint, NULL, 0644);
  */
 static int fod_press_trim[3] = { 1, 1, 1 };
 module_param_array(fod_press_trim, int, NULL, 0644);
-#define FOD_LAND_TOP_LEVEL	2047
+/* 600 nits, the panel runs in normal mode up to here. */
+#define FOD_LAND_TOP_LEVEL	2749
 /* A pause between frames counts as this long, so that the next one does not jump. */
 #define FOD_LAND_FRAME_MS	40
 static ktime_t fod_land_time;
