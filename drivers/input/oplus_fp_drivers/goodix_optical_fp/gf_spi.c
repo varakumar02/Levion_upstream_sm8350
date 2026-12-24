@@ -567,6 +567,9 @@ static int gf_open(struct inode *inode, struct file *filp)
 err_irq:
     gf_cleanup(gf_dev);
 err_parse_dt:
+    gf_dev->users--;
+    filp->private_data = NULL;
+    mutex_unlock(&device_list_lock);
     return status;
 }
 
