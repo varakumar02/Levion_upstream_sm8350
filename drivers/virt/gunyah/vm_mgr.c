@@ -66,8 +66,10 @@ EXPORT_SYMBOL_GPL(gunyah_auth_vm_mgr_register);
 
 void gunyah_auth_vm_mgr_unregister(struct gunyah_auth_vm_mgr *auth_vm)
 {
+#ifdef CONFIG_MODULES
 	/* Expecting unregister to only come when unloading a module */
 	WARN_ON(auth_vm->mod && module_refcount(auth_vm->mod));
+#endif
 	xa_erase(&gunyah_auth_vm_mgr, auth_vm->type);
 }
 EXPORT_SYMBOL_GPL(gunyah_auth_vm_mgr_unregister);
@@ -392,8 +394,10 @@ EXPORT_SYMBOL_GPL(gunyah_vm_function_register);
 
 void gunyah_vm_function_unregister(struct gunyah_vm_function *fn)
 {
+#ifdef CONFIG_MODULES
 	/* Expecting unregister to only come when unloading a module */
 	WARN_ON(fn->mod && module_refcount(fn->mod));
+#endif
 	xa_erase(&gunyah_vm_functions, fn->type);
 }
 EXPORT_SYMBOL_GPL(gunyah_vm_function_unregister);
