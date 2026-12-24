@@ -41,7 +41,7 @@ static int check_sleep_mode_chosen(subsys_lprinfo *g_subsys_lprinfo, subsys_slee
 {
 	int i,j;
 	int reason = 0;
-	u8 synth_modes_cnt = g_subsys_lprinfo->num_synth_modes;
+	u8 synth_modes_cnt = min_t(u8, g_subsys_lprinfo->num_synth_modes, NUM_SYNTH_MODES);
 
 	/*
 	if(!smem_init_done)
@@ -52,8 +52,8 @@ static int check_sleep_mode_chosen(subsys_lprinfo *g_subsys_lprinfo, subsys_slee
 		reason |= SUBSYSTEM_MODE_REASON_ACTIVE_THREAD;
 	}
 
-	for(i = 0; i < g_subsys_lprinfo->num_lpr; i++) {
-		for(j = 0; j < g_subsys_lprinfo->lprm[i].num_lprm; j++) {
+	for(i = 0; i < min_t(u8, g_subsys_lprinfo->num_lpr, NUM_COMPONENT_MODES); i++) {
+		for(j = 0; j < min_t(u8, g_subsys_lprinfo->lprm[i].num_lprm, NUM_LPRM_MAX); j++) {
 			if((g_subsys_sleepmon->synth_mode_voters.lprmodes[i].lprmModeEnabled[j] == false) &&
 					(g_subsys_lprinfo->lprm[i].lprmModeSupt[j] == true)) {
 				reason |= SUBSYSTEM_MODE_REASON_LPRM;
@@ -119,7 +119,7 @@ void print_xo_voters(struct seq_file *seq, subsys_sleepmon *g_subsys_sleepmon, b
 void print_latency_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, subsys_sleepmon *g_subsys_sleepmon, bool details)
 {
 	int i;
-	u8 synth_modes_cnt = g_subsys_lprinfo->num_synth_modes;
+	u8 synth_modes_cnt = min_t(u8, g_subsys_lprinfo->num_synth_modes, NUM_SYNTH_MODES);
 
 	if(details){
 		seq_printf(seq, "[----Latency vote----]\n");
@@ -166,7 +166,7 @@ void print_latency_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo
 void print_sleep_duration_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, subsys_sleepmon *g_subsys_sleepmon,bool details)
 {
 	int i;
-	u8 synth_modes_cnt = g_subsys_lprinfo->num_synth_modes;
+	u8 synth_modes_cnt = min_t(u8, g_subsys_lprinfo->num_synth_modes, NUM_SYNTH_MODES);
 
 	if(details){
 		seq_printf(seq, "[----Sleep duration vote----]\n");
@@ -263,11 +263,11 @@ void print_LPRM_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, s
 
 	if(details){
 		seq_printf(seq, "[----LPRM vote----]\n");
-		for(i = 0; i < g_subsys_lprinfo->num_lpr; i++) {
+		for(i = 0; i < min_t(u8, g_subsys_lprinfo->num_lpr, NUM_COMPONENT_MODES); i++) {
 			lprm_disabled = false;
 			seq_printf(seq, "LPR: %-16s\n", g_subsys_lprinfo->lpr[i]);
 			seq_printf(seq, "    LPRM:   ");
-			for(j = 0; j < g_subsys_lprinfo->lprm[i].num_lprm; j++) {
+			for(j = 0; j < min_t(u8, g_subsys_lprinfo->lprm[i].num_lprm, NUM_LPRM_MAX); j++) {
 				if(g_subsys_lprinfo->lprm[i].lprmModeSupt[j] == true) {
 					seq_printf(seq, "     Mode%d|", j);
 				} else {
@@ -277,7 +277,7 @@ void print_LPRM_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, s
 			seq_printf(seq, "\n");
 
 			seq_printf(seq, "    Enabled:");
-			for(j = 0; j < g_subsys_lprinfo->lprm[i].num_lprm; j++) {
+			for(j = 0; j < min_t(u8, g_subsys_lprinfo->lprm[i].num_lprm, NUM_LPRM_MAX); j++) {
 				seq_printf(seq, "%10d|", g_subsys_sleepmon->synth_mode_voters.lprmodes[i].lprmModeEnabled[j]);
 				if((g_subsys_lprinfo->lprm[i].lprmModeSupt[j] == true) &&
 						g_subsys_sleepmon->synth_mode_voters.lprmodes[i].lprmModeEnabled[j] == 0) {
@@ -303,9 +303,9 @@ void print_LPRM_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, s
 		}
 		seq_printf(seq, "\n");
 	} else {
-		for(i = 0; i < g_subsys_lprinfo->num_lpr; i++) {
+		for(i = 0; i < min_t(u8, g_subsys_lprinfo->num_lpr, NUM_COMPONENT_MODES); i++) {
 			lprm_disabled = false;
-			for(j = 0; j < g_subsys_lprinfo->lprm[i].num_lprm; j++) {
+			for(j = 0; j < min_t(u8, g_subsys_lprinfo->lprm[i].num_lprm, NUM_LPRM_MAX); j++) {
 				if((g_subsys_lprinfo->lprm[i].lprmModeSupt[j] == true) &&
 						g_subsys_sleepmon->synth_mode_voters.lprmodes[i].lprmModeEnabled[j] == 0) {
 					lprm_disabled = true;
@@ -339,7 +339,7 @@ void print_LPRM_voters(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, s
 
 void print_active_thread(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, subsys_sleepmon *g_subsys_sleepmon, bool details)
 {
-	u8 synth_modes_cnt = g_subsys_lprinfo->num_synth_modes;
+	u8 synth_modes_cnt = min_t(u8, g_subsys_lprinfo->num_synth_modes, NUM_SYNTH_MODES);
 
 	if(details){
 		seq_printf(seq, "[----Active thread----]\n");
@@ -351,8 +351,7 @@ void print_active_thread(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo,
 					g_subsys_sleepmon->active_thread.pname);
 			seq_printf(seq, "    Active Thread: %d(%s)\n", g_subsys_sleepmon->active_thread.tid,
 					g_subsys_sleepmon->active_thread.tname);
-		} else if((g_subsys_sleepmon->synth_mode_voters.modeChosen >=  synth_modes_cnt) &&
-			(g_subsys_sleepmon->modeskip_reason[synth_modes_cnt].reason != MODE_SKIP_REASON_REGISTRY_DISABLED)) {
+		} else if(g_subsys_sleepmon->synth_mode_voters.modeChosen >= synth_modes_cnt) {
 			seq_printf(seq, "    No mode chosen, leaving idle mode\n");
 		}
 		seq_printf(seq, "\n");
@@ -366,13 +365,13 @@ void print_active_thread(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo,
 void print_mode_chosen(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, subsys_sleepmon *g_subsys_sleepmon, bool details)
 {
 	int i;
-	u8 synth_modes_cnt = g_subsys_lprinfo->num_synth_modes;
+	u8 synth_modes_cnt = min_t(u8, g_subsys_lprinfo->num_synth_modes, NUM_SYNTH_MODES);
 	int reason_id = 0;
 
 	if(details){
 		seq_printf(seq, "Sleep mode chosen: %d from 0 - %d. (0 is deepest sleep level)\n",
 				g_subsys_sleepmon->synth_mode_voters.modeChosen, (synth_modes_cnt - 1));
-		reason_id = check_sleep_mode_chosen(g_adsp_lprinfo, g_adsp_sleepmon);
+		reason_id = check_sleep_mode_chosen(g_subsys_lprinfo, g_subsys_sleepmon);
 		seq_printf(seq, "| active thread  |      LPRM      | sleep duration |    latency     |\n");
 		seq_printf(seq, "---------------------------------------------------------------------\n");
 		seq_printf(seq, "|");
@@ -394,7 +393,7 @@ void print_mode_chosen(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, s
 
 		seq_printf(seq, "skip reason |");
 		for(i = 0; i < synth_modes_cnt; i++) {
-			if(g_subsys_sleepmon->modeskip_reason[synth_modes_cnt].reason == MODE_SKIP_REASON_REGISTRY_DISABLED) {
+			if(g_subsys_sleepmon->modeskip_reason[i].reason == MODE_SKIP_REASON_REGISTRY_DISABLED) {
 				seq_printf(seq, "%16s|", "REGISTRY_Dis");
 			} else if(g_subsys_sleepmon->modeskip_reason[i].reason == MODE_SKIP_REASON_LPRM_DISABLED) {
 				seq_printf(seq, "%16s|", "LPRM Disabled");
@@ -413,7 +412,7 @@ void print_mode_chosen(struct seq_file *seq, subsys_lprinfo *g_subsys_lprinfo, s
 				(synth_modes_cnt - 1));
 
 		seq_printf(seq, "sleep_mode_reason=");
-		reason_id = check_sleep_mode_chosen(g_adsp_lprinfo, g_adsp_sleepmon);
+		reason_id = check_sleep_mode_chosen(g_subsys_lprinfo, g_subsys_sleepmon);
 		for(i = 0; i < MODE_CHECK_REASON_NUM; i++) {
 			if(reason_id & (1 << i)) {
 				seq_printf(seq, "%s|", modechosen_reason[i+1]);
