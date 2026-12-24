@@ -51,7 +51,7 @@
 
 static unsigned int backlight_max;
 module_param(backlight_max, uint, 0444);
-MODULE_PARM_DESC(backlight_max, "Cap DT backlight levels at probe (0 uses DT)");
+MODULE_PARM_DESC(backlight_max, "Highest backlight level, set at probe (0 uses DT)");
 
 static void dsi_dce_prepare_pps_header(char *buf, u32 pps_delay_ms)
 {
@@ -3234,15 +3234,6 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 		panel->bl_config.brightness_max_level = val;
 	}
 
-	if (backlight_max) {
-		u32 backlight_cap = max(backlight_max, panel->bl_config.bl_min_level);
-
-		panel->bl_config.bl_max_level =
-			min(panel->bl_config.bl_max_level, backlight_cap);
-		panel->bl_config.brightness_max_level =
-			min(panel->bl_config.brightness_max_level, backlight_cap);
-	}
-
 	panel->bl_config.bl_inverted_dbv = utils->read_bool(utils->data,
 		"qcom,mdss-dsi-bl-inverted-dbv");
 
@@ -3257,6 +3248,26 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 		panel->bl_config.fod_session = panel->bl_config.amb670_curve ||
 			!strcmp(vendor, "AMB655X");
 	}
+
+	if (backlight_max) {
+		u32 backlight_cap = max(backlight_max, panel->bl_config.bl_min_level);
+
+		/*
+		 * The device tree stops at 500 nits. The curve of the AMB670 goes
+		 * on to 800 nits and switches the global HBM on by itself.
+		 */
+		if (panel->bl_config.amb670_curve) {
+			backlight_cap = min_t(u32, backlight_cap, AMB670_BRIGHTNESS_MAX);
+			panel->bl_config.bl_max_level = backlight_cap;
+			panel->bl_config.brightness_max_level = backlight_cap;
+		} else {
+			panel->bl_config.bl_max_level =
+				min(panel->bl_config.bl_max_level, backlight_cap);
+			panel->bl_config.brightness_max_level =
+				min(panel->bl_config.brightness_max_level, backlight_cap);
+		}
+	}
+
 	state = utils->get_property(utils->data, "qcom,bl-dsc-cmd-state", NULL);
 	if (!state || !strcmp(state, "dsi_hs_mode"))
 		panel->bl_config.lp_mode = false;
