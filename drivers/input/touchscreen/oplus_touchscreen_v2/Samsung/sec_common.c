@@ -609,8 +609,8 @@ static ssize_t proc_corner_control_write(struct file *file,
 		return count;
 	}
 
-	if (count > GRIP_PARAMETER_LEN) {
-		count = GRIP_PARAMETER_LEN;
+	if (count > GRIP_PARAMETER_LEN - 1) {
+		count = GRIP_PARAMETER_LEN - 1;
 	}
 
 	if (copy_from_user(buf, buffer, count)) {
