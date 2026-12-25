@@ -2938,13 +2938,13 @@ static int oplus_chg_warp_probe(struct platform_device *pdev)
 	chip->asic_list.next = &chip->asic_list;
 	chip->mcu_hwid_type = OPLUS_WARP_MCU_HWID_UNKNOW;
 
+	mutex_init(&chip->pinctrl_mutex);
 	oplus_warp_gpio_dt_init(chip);
 	opchg_set_clock_sleep(chip);
 	oplus_warp_delay_reset_mcu_init(chip);
 
 	chip->pcb_version = g_hw_version;
 	chip->warp_fw_check = false;
-	mutex_init(&chip->pinctrl_mutex);
 	oplus_warp_fw_type_dt(chip);
 
 	mutex_init(&chip->asic_list_lock);
