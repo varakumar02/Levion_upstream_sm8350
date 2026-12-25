@@ -201,13 +201,14 @@ int cam_req_mgr_workq_create(char *name, int32_t num_tasks,
 		if (flags & CAM_WORKQ_FLAG_HIGH_PRIORITY)
 			wq_flags |= WQ_HIGHPRI;
 
-		if (flags & CAM_WORKQ_FLAG_SERIAL)
-			max_active_tasks = 1;
-
 		strlcat(buf, name, sizeof(buf));
 		CAM_DBG(CAM_CRM, "create workque crm_workq-%s", name);
-		crm_workq->job = alloc_workqueue(buf,
-			wq_flags, max_active_tasks, NULL);
+		if (flags & CAM_WORKQ_FLAG_SERIAL)
+			crm_workq->job = alloc_ordered_workqueue("%s",
+				wq_flags, buf);
+		else
+			crm_workq->job = alloc_workqueue("%s",
+				wq_flags, max_active_tasks, buf);
 		if (!crm_workq->job) {
 			kfree(crm_workq);
 			return -ENOMEM;
