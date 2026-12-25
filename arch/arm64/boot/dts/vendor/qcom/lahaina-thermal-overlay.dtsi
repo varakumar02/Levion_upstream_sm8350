@@ -67,7 +67,7 @@
 
 			vbat_gpu0 {
 				trip = <&b_bcl_lvl0>;
-				cooling-device = <&msm_gpu 0 2>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 
 			vbat_cpu4 {
@@ -82,7 +82,7 @@
 
 			vbat_cdsp0 {
 				trip = <&b_bcl_lvl0>;
-				cooling-device = <&cdsp_sw 0 2>;
+				cooling-device = <&cdsp_sw 2 2>;
 			};
 		};
 	};
@@ -91,7 +91,7 @@
 		cooling-maps {
 			vbat_gpu1 {
 				trip = <&b_bcl_lvl1>;
-				cooling-device = <&msm_gpu 0 4>;
+				cooling-device = <&msm_gpu 4 4>;
 			};
 
 			vbat_cpu6 {
@@ -106,7 +106,7 @@
 
 			vbat_cdsp1 {
 				trip = <&b_bcl_lvl1>;
-				cooling-device = <&cdsp_sw 0 4>;
+				cooling-device = <&cdsp_sw 4 4>;
 			};
 		};
 	};
@@ -115,12 +115,12 @@
 		cooling-maps {
 			vbat_gpu2 {
 				trip = <&b_bcl_lvl2>;
-				cooling-device = <&msm_gpu 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&msm_gpu THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			vbat_cdsp2 {
 				trip = <&b_bcl_lvl2>;
-				cooling-device = <&cdsp_sw 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&cdsp_sw THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 		};
 	};
@@ -134,7 +134,7 @@
 
 			vph_gpu0 {
 				trip = <&c_bcl_lvl0>;
-				cooling-device = <&msm_gpu 0 2>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 
 			vph_cpu4 {
@@ -149,7 +149,7 @@
 
 			vph_cdsp0 {
 				trip = <&c_bcl_lvl0>;
-				cooling-device = <&cdsp_sw 0 2>;
+				cooling-device = <&cdsp_sw 2 2>;
 			};
 		};
 	};
@@ -158,7 +158,7 @@
 		cooling-maps {
 			vph_gpu1 {
 				trip = <&c_bcl_lvl1>;
-				cooling-device = <&msm_gpu 0 4>;
+				cooling-device = <&msm_gpu 4 4>;
 			};
 
 			vph_cpu6 {
@@ -173,7 +173,7 @@
 
 			vph_cdsp1 {
 				trip = <&c_bcl_lvl1>;
-				cooling-device = <&cdsp_sw 0 4>;
+				cooling-device = <&cdsp_sw 4 4>;
 			};
 		};
 	};
@@ -182,12 +182,12 @@
 		cooling-maps {
 			vph_gpu2 {
 				trip = <&c_bcl_lvl2>;
-				cooling-device = <&msm_gpu 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&msm_gpu THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			vph_cdsp2 {
 				trip = <&c_bcl_lvl2>;
-				cooling-device = <&cdsp_sw 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&cdsp_sw THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 		};
 	};
@@ -196,7 +196,7 @@
 		cooling-maps {
 			battery_cdev {
 				trip = <&pm8350b_trip0>;
-				cooling-device = <&battery_charger 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&battery_charger THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 		};
 	};
@@ -205,17 +205,17 @@
 		cooling-maps {
 			pm8350_gpu {
 				trip = <&pm8350_trip0>;
-				cooling-device = <&msm_gpu 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&msm_gpu THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pm8350_cpu4_freq {
 				trip = <&pm8350_trip0>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pm8350_cpu7_freq {
 				trip = <&pm8350_trip0>;
-				cooling-device = <&CPU7 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU7 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pm8350_cpu4 {
@@ -244,12 +244,12 @@
 		cooling-maps {
 			pm8350c_mdm {
 				trip = <&pm8350c_trip0>;
-				cooling-device = <&modem_tj 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_tj THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pm8350c_nsp {
 				trip = <&pm8350c_trip0>;
-				cooling-device = <&cdsp_sw 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&cdsp_sw THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 		};
 	};
@@ -258,32 +258,32 @@
 		cooling-maps {
 			pmr735a_pa {
 				trip = <&pmr735a_trip0>;
-				cooling-device = <&modem_pa_dsc 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_pa_dsc THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pmr735a_pa_fr1 {
 				trip = <&pmr735a_trip0>;
-				cooling-device = <&modem_pa_fr1_dsc 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_pa_fr1_dsc THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pmr735a_mmw0 {
 				trip = <&pmr735a_trip0>;
-				cooling-device = <&modem_mmw0 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_mmw0 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pmr735a_mmw1 {
 				trip = <&pmr735a_trip0>;
-				cooling-device = <&modem_mmw1 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_mmw1 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pmr735a_mmw2 {
 				trip = <&pmr735a_trip0>;
-				cooling-device = <&modem_mmw2 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_mmw2 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			pmr735a_mmw3 {
 				trip = <&pmr735a_trip0>;
-				cooling-device = <&modem_mmw3 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&modem_mmw3 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 		};
 	};
@@ -317,12 +317,12 @@
 		cooling-maps {
 			cpu4_freq_cdev {
 				trip = <&xo_config0>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu7_freq_cdev {
 				trip = <&xo_config0>;
-				cooling-device = <&CPU7 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU7 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu4_iso_cdev {

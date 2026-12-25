@@ -783,14 +783,18 @@ static int thermal_bind_cdev_to_trip(struct thermal_zone_device *tz,
 	bool upper_no_limit;
 	int result;
 
-	/* lower default 0, upper default max_state */
+	/* THERMAL_MAX_LIMIT - n: n states below the maximum */
 	if (cool_spec->lower == THERMAL_NO_LIMIT)
 		cool_spec->lower = 0;
+	else if (cool_spec->lower >= THERMAL_MAX_LIMIT - cdev->max_state)
+		cool_spec->lower -= THERMAL_MAX_LIMIT - cdev->max_state;
 
 	if (cool_spec->upper == THERMAL_NO_LIMIT) {
 		cool_spec->upper = cdev->max_state;
 		upper_no_limit = true;
 	} else {
+		if (cool_spec->upper >= THERMAL_MAX_LIMIT - cdev->max_state)
+			cool_spec->upper -= THERMAL_MAX_LIMIT - cdev->max_state;
 		upper_no_limit = false;
 	}
 

@@ -493,7 +493,7 @@
 
 			cpu10_cdev1 {
 				trip = <&cpu10_config>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu10_cdev2 {
@@ -545,7 +545,7 @@
 
 			cpu11_cdev1 {
 				trip = <&cpu11_config>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu11_cdev2 {
@@ -597,7 +597,7 @@
 
 			cpu12_cdev1 {
 				trip = <&cpu12_config>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu12_cdev2 {
@@ -649,7 +649,7 @@
 
 			cpu13_cdev1 {
 				trip = <&cpu13_config>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu13_cdev2 {
@@ -701,7 +701,7 @@
 
 			cpu14_cdev1 {
 				trip = <&cpu14_config>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu14_cdev2 {
@@ -753,7 +753,7 @@
 
 			cpu15_cdev1 {
 				trip = <&cpu15_config>;
-				cooling-device = <&CPU4 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU4 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu15_cdev2 {
@@ -805,7 +805,7 @@
 
 			cpu16_cdev1 {
 				trip = <&cpu16_config>;
-				cooling-device = <&CPU7 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU7 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu16_cdev2 {
@@ -857,7 +857,7 @@
 
 			cpu17_cdev1 {
 				trip = <&cpu17_config>;
-				cooling-device = <&CPU7 0 THERMAL_NO_LIMIT>;
+				cooling-device = <&CPU7 THERMAL_MAX_LIMIT THERMAL_MAX_LIMIT>;
 			};
 
 			cpu17_cdev2 {
@@ -1330,17 +1330,17 @@
 
 			cx_pe_cdev_2 {
 				trip = <&cx_pe_config2>;
-				cooling-device = <&cdsp_sw 0 2>;
+				cooling-device = <&cdsp_sw 2 2>;
 			};
 
 			cx_pe_cdev_3 {
 				trip = <&cx_pe_config3>;
-				cooling-device = <&cdsp_sw 0 3>;
+				cooling-device = <&cdsp_sw 3 3>;
 			};
 
 			cx_pe_cdev_5 {
 				trip = <&cx_pe_config5>;
-				cooling-device = <&cdsp_sw 0 4>;
+				cooling-device = <&cdsp_sw 4 4>;
 			};
 		};
 	};

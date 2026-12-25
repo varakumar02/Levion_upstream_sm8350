@@ -171,6 +171,9 @@ struct thermal_zone_device {
 #define DEFAULT_THERMAL_GOVERNOR       "bang_bang"
 #endif
 
+/* Cooling state limit counted from the maximum, see dt-bindings/thermal/thermal_qti.h */
+#define THERMAL_MAX_LIMIT	(THERMAL_NO_LIMIT - 1)
+
 /* Initial state of a cooling device during binding */
 #define THERMAL_NO_TARGET -1UL
 

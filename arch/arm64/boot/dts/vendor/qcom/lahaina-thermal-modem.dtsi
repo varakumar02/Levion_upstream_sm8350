@@ -420,12 +420,12 @@
 
 			mdmss11_cdev {
 				trip = <&mdmss11_config>;
-				cooling-device = <&modem_tj 0 2>;
+				cooling-device = <&modem_tj 2 2>;
 			};
 
 			mdmss12_cdev {
 				trip = <&mdmss12_config>;
-				cooling-device = <&modem_tj 0 3>;
+				cooling-device = <&modem_tj 3 3>;
 			};
 		};
 	};
@@ -472,12 +472,12 @@
 
 			mdmss21_cdev {
 				trip = <&mdmss21_config>;
-				cooling-device = <&modem_tj 0 2>;
+				cooling-device = <&modem_tj 2 2>;
 			};
 
 			mdmss22_cdev {
 				trip = <&mdmss22_config>;
-				cooling-device = <&modem_tj 0 3>;
+				cooling-device = <&modem_tj 3 3>;
 			};
 		};
 	};
