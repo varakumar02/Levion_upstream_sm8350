@@ -140,6 +140,7 @@ static int rmnet_shs_dev_notify_cb(struct notifier_block *nb,
 		break;
 	case NETDEV_UP:
 
+		rcu_read_lock();
 		map = rcu_dereference(dev->_rx->rps_map);
 
 		pr_err("%s(%d) mmask:%x map:%x \n", __func__, __LINE__, rmnet_shs_cfg.map_mask, map ? rmnet_shs_mask_from_map(map): 0x0);
@@ -148,6 +149,7 @@ static int rmnet_shs_dev_notify_cb(struct notifier_block *nb,
 			rmnet_shs_cfg.map_len = rmnet_shs_get_mask_len(rmnet_shs_cfg.map_mask);
 			pr_err("%s(%d) mmask:%x mlen:%x \n", __func__, __LINE__, rmnet_shs_cfg.map_mask, rmnet_shs_cfg.map_len);
 		}
+		rcu_read_unlock();
 
 		if (!rmnet_shs_cfg.is_reg_dl_mrk_ind &&
 		    rmnet_shs_cfg.rmnet_shs_init_complete) {

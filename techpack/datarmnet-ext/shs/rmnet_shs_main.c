@@ -2221,6 +2221,7 @@ void rmnet_shs_init(struct net_device *dev, struct net_device *vnd)
 	if (rmnet_shs_cfg.rmnet_shs_init_complete)
 		return;
 
+	rcu_read_lock();
 	map = rcu_dereference(vnd->_rx->rps_map);
 
 	if (!map) {
@@ -2230,6 +2231,7 @@ void rmnet_shs_init(struct net_device *dev, struct net_device *vnd)
 		map_mask = rmnet_shs_mask_from_map(map);
 		map_len = rmnet_shs_get_mask_len(map_mask);
 	}
+	rcu_read_unlock();
 
 	rmnet_shs_cfg.port = rmnet_get_port(dev);
 	rmnet_shs_cfg.map_mask = map_mask;
