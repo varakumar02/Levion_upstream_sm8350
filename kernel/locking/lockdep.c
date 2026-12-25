@@ -4056,7 +4056,7 @@ static void
 print_usage_bug(struct task_struct *curr, struct held_lock *this,
 		enum lock_usage_bit prev_bit, enum lock_usage_bit new_bit)
 {
-	if (!debug_locks_off() || debug_locks_silent)
+	if (!lockdep_new_report(hlock_class(this), NULL))
 		return;
 
 	nbcon_cpu_emergency_enter();
@@ -4101,9 +4101,7 @@ valid_state(struct task_struct *curr, struct held_lock *this,
 	    enum lock_usage_bit new_bit, enum lock_usage_bit bad_bit)
 {
 	if (unlikely(hlock_class(this)->usage_mask & (1 << bad_bit))) {
-		graph_unlock();
 		print_usage_bug(curr, this, bad_bit, new_bit);
-		return 0;
 	}
 	return 1;
 }
@@ -4122,7 +4120,7 @@ print_irq_inversion_bug(struct task_struct *curr,
 	struct lock_list *middle = NULL;
 	int depth;
 
-	if (!debug_locks_off_graph_unlock() || debug_locks_silent)
+	if (!lockdep_new_report(root->class, other->class))
 		return;
 
 	nbcon_cpu_emergency_enter();
@@ -4208,7 +4206,7 @@ check_usage_forwards(struct task_struct *curr, struct held_lock *this,
 					this, 1, state_name(read_bit));
 	}
 
-	return 0;
+	return 1;
 }
 
 /*
@@ -4243,7 +4241,7 @@ check_usage_backwards(struct task_struct *curr, struct held_lock *this,
 					this, 0, state_name(read_bit));
 	}
 
-	return 0;
+	return 1;
 }
 
 void print_irqtrace_events(struct task_struct *curr)
