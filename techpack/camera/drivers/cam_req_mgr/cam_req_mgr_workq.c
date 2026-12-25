@@ -215,7 +215,11 @@ int cam_req_mgr_workq_create(char *name, int32_t num_tasks,
 
 		/* Workq attributes initialization */
 		INIT_WORK(&crm_workq->work, func);
-		spin_lock_init(&crm_workq->lock_bh);
+		/* one lock class for each context, see WORKQ_ACQUIRE_LOCK */
+		if (in_irq)
+			spin_lock_init(&crm_workq->lock_bh);
+		else
+			spin_lock_init(&crm_workq->lock_bh);
 		CAM_DBG(CAM_CRM, "LOCK_DBG workq %s lock %pK",
 			name, &crm_workq->lock_bh);
 
