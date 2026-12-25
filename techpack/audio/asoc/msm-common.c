@@ -11,6 +11,7 @@
 #include <linux/of_device.h>
 #include <linux/arch_topology.h>
 #include <linux/version.h>
+#include <linux/poll.h>
 #include <sound/control.h>
 #include <sound/core.h>
 #include <sound/soc.h>
@@ -178,10 +179,54 @@ done:
 	return ret;
 }
 
+/* /proc/asound/cardN/state: the audio HAL polls it to reload its DSP setup */
+#define SND_CARD_STATE_MAX_LEN 16
+static DECLARE_WAIT_QUEUE_HEAD(snd_card_state_wait);
+static atomic_t snd_card_state_changed = ATOMIC_INIT(0);
+
+static ssize_t snd_card_state_read(struct snd_info_entry *entry,
+		void *file_private_data, struct file *file,
+		char __user *buf, size_t count, loff_t pos)
+{
+	const char *state = snd_card_pdata->card_status ==
+			SND_CARD_STATUS_OFFLINE ? "OFFLINE\n" : "ONLINE\n";
+
+	return simple_read_from_buffer(buf, count, &pos, state, strlen(state));
+}
+
+static __poll_t snd_card_state_poll(struct snd_info_entry *entry,
+		void *file_private_data, struct file *file, poll_table *wait)
+{
+	poll_wait(file, &snd_card_state_wait, wait);
+	return atomic_xchg(&snd_card_state_changed, 0) ?
+		EPOLLIN | EPOLLPRI | EPOLLRDNORM : 0;
+}
+
+static const struct snd_info_entry_ops snd_card_state_ops = {
+	.read = snd_card_state_read,
+	.poll = snd_card_state_poll,
+};
+
+int snd_card_state_proc_init(struct snd_card *card)
+{
+	struct snd_info_entry *entry;
+
+	entry = snd_info_create_card_entry(card, "state", card->proc_root);
+	if (!entry)
+		return -ENOMEM;
+
+	entry->size = SND_CARD_STATE_MAX_LEN;
+	entry->content = SNDRV_INFO_CONTENT_DATA;
+	entry->c.ops = &snd_card_state_ops;
+	return snd_info_register(entry);
+}
+
 int snd_card_notify_user(snd_card_status_t card_status)
 {
 	snd_card_pdata->card_status = card_status;
 	sysfs_notify(&snd_card_pdata->snd_card_kobj, NULL, "card_state");
+	atomic_set(&snd_card_state_changed, 1);
+	wake_up_interruptible(&snd_card_state_wait);
 	if (card_status == 0) {
 		mutex_lock(&vote_against_sleep_lock);
 		//vote_against_sleep_cnt = 0;

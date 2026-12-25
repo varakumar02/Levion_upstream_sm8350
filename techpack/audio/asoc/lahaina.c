@@ -8868,6 +8868,9 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 	/* change card status to ONLINE */
 	dev_err(&pdev->dev, "%s: setting snd_card to ONLINE\n", __func__);
 	snd_card_set_card_status(SND_CARD_STATUS_ONLINE);
+	if (snd_card_state_proc_init(card->snd_card))
+		dev_err(&pdev->dev, "%s: failed to create card state entry\n",
+			__func__);
 
 	register_trace_android_vh_snd_pcm_check_no_buffer(qcom_check_hostless, NULL);
 
