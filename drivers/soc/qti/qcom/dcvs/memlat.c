@@ -2053,6 +2053,7 @@ static int memlat_mon_probe(struct platform_device *pdev)
 		mon->is_compute = true;
 
 	mon->ipm_ceil = 400;
+	of_property_read_u32(dev->of_node, "qcom,ipm-ceil", &mon->ipm_ceil);
 	mon->fe_stall_floor = 0;
 	mon->be_stall_floor = 0;
 	mon->freq_scale_pct = 0;

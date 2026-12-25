@@ -2422,6 +2422,7 @@ soc: soc { };
 				compatible = "qcom,memlat-mon";
 				qcom,cpulist = <&CPU7>;
 				qcom,sampling-enabled;
+				qcom,ipm-ceil = <25000>;
 				ddr4-tbl {
 					qcom,ddr-type = <7>;
 					qcom,cpufreq-memfreq-tbl =
@@ -2531,6 +2532,7 @@ soc: soc { };
 				compatible = "qcom,memlat-mon";
 				qcom,cpulist = <&CPU4 &CPU5 &CPU6>;
 				qcom,sampling-enabled;
+				qcom,ipm-ceil = <4000>;
 				qcom,cpufreq-memfreq-tbl =
 					<  300000  300000 >,
 					<  787200  614400 >,
@@ -2546,6 +2548,7 @@ soc: soc { };
 				compatible = "qcom,memlat-mon";
 				qcom,cpulist = <&CPU7>;
 				qcom,sampling-enabled;
+				qcom,ipm-ceil = <20000>;
 				qcom,cpufreq-memfreq-tbl =
 					<  300000  300000 >,
 					<  787200  614400 >,
@@ -2578,6 +2581,7 @@ soc: soc { };
 				compatible = "qcom,memlat-mon";
 				qcom,cpulist = <&CPU4 &CPU5 &CPU6>;
 				qcom,sampling-enabled;
+				qcom,ipm-ceil = <50>;
 				qcom,cpufreq-memfreq-tbl =
 					< 300000  0 >,
 					< 3000000 1 >;
@@ -2587,6 +2591,7 @@ soc: soc { };
 				compatible = "qcom,memlat-mon";
 				qcom,cpulist = <&CPU7>;
 				qcom,sampling-enabled;
+				qcom,ipm-ceil = <50>;
 				qcom,cpufreq-memfreq-tbl =
 					< 1996800 0 >,
 					< 2400000 1 >;
@@ -2603,6 +2608,8 @@ soc: soc { };
 		qcom,hw-timer-hz = <19200000>;
 		qcom,target-dev = <&qcom_llcc_dcvs_hw>;
 		qcom,count-unit = <0x10000>;
+		qcom,mbps-zones = <4577 7110 9155 12298 14236 15258>;
+		qcom,max-freq-khz = <806000>;
 	};
 
 	bwmon_ddr: qcom,bwmon-ddr@9091000 {
@@ -2613,6 +2620,8 @@ soc: soc { };
 		qcom,hw-timer-hz = <19200000>;
 		qcom,target-dev = <&qcom_ddr_dcvs_hw>;
 		qcom,count-unit = <0x10000>;
+		qcom,mbps-zones = <1720 2086 2929 3879 6515 7980 12191>;
+		qcom,max-freq-khz = <1708000>;
 	};
 
 	wdog: qcom,wdt@17c10000 {

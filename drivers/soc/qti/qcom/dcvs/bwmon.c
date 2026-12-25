@@ -1214,26 +1214,29 @@ static int configure_hwmon_node(struct bw_hwmon *hwmon)
 		return -ENOMEM;
 	hwmon->node = node;
 
-	node->guard_band_mbps = 100;
+	node->guard_band_mbps = 0;
 	node->decay_rate = 90;
-	node->io_percent = 16;
+	node->io_percent = 80;
 	node->bw_step = 190;
-	node->sample_ms = 50;
+	node->sample_ms = 4;
 	node->window_ms = 50;
-	node->up_scale = 0;
+	node->up_scale = 250;
 	node->up_thres = 10;
-	node->down_thres = 0;
+	node->down_thres = 30;
 	node->down_count = 3;
-	node->hist_memory = 0;
+	node->hist_memory = 20;
 	node->hyst_trigger_count = 3;
-	node->hyst_length = 0;
+	node->hyst_length = 10;
 	node->idle_length = 0;
-	node->idle_mbps = 400;
+	node->idle_mbps = 1600;
 	node->min_mbps = 1500;
 	node->ab_scale = 100;
 	node->second_ab_scale = 0;
 	node->max_freq_max_mbps = U32_MAX;
-	node->mbps_zones[0] = 0;
+	of_property_read_variable_u32_array(hwmon->dev->of_node,
+					    "qcom,mbps-zones",
+					    node->mbps_zones, 1,
+					    NUM_MBPS_ZONES);
 	node->hw = hwmon;
 
 	mutex_init(&node->mon_lock);
@@ -2343,6 +2346,8 @@ static int bwmon_dcvs_register(struct platform_device *pdev, struct bwmon *m)
 	}
 	node->min_freq = node->hw_min_freq;
 	node->max_freq = node->hw_max_freq;
+	of_property_read_u32(dev->of_node, "qcom,max-freq-khz",
+			     &node->max_freq);
 	node->cur_freqs[0].ib = node->min_freq;
 	node->cur_freqs[0].ab = 0;
 	node->cur_freqs[0].hw_type = dcvs_hw;
