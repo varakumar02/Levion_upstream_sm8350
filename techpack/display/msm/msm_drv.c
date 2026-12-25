@@ -1787,18 +1787,23 @@ static int msm_ioctl_gem_info(struct drm_device *dev, void *data,
 		return -EINVAL;
 
 	obj = drm_gem_object_lookup(file, args->handle);
+	if (!obj)
+		return -ENOENT;
 
 	switch (args->info) {
 	case MSM_INFO_GET_OFFSET:
 		/* value returned as immediate, not pointer, so len==0: */
-		if (args->len)
-			return -EINVAL;
+		if (args->len) {
+			ret = -EINVAL;
+			break;
+		}
 
 		args->value = msm_gem_mmap_offset(obj);
 		break;
 
 	default:
-		return -EINVAL;
+		ret = -EINVAL;
+		break;
 	}
 
 	drm_gem_object_put(obj);
