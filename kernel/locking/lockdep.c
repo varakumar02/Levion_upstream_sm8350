@@ -516,6 +516,26 @@ static int verbose(struct lock_class *class)
 	return 0;
 }
 
+/*
+ * Debug kernel: report every lock class pair once and keep checking, instead of
+ * turning lockdep off after the first report. Called with the graph lock held.
+ */
+static bool lockdep_new_report(struct lock_class *a, struct lock_class *b)
+{
+	static struct lock_class *seen[64][2];
+	static int nr;
+	int i;
+
+	for (i = 0; i < nr; i++)
+		if (seen[i][0] == a && seen[i][1] == b)
+			return false;
+	if (nr == ARRAY_SIZE(seen))
+		return false;
+	seen[nr][0] = a;
+	seen[nr++][1] = b;
+	return !debug_locks_silent;
+}
+
 static void print_lockdep_off(const char *bug_msg)
 {
 	printk(KERN_DEBUG "%s\n", bug_msg);
@@ -2071,7 +2091,7 @@ static noinline void print_circular_bug(struct lock_list *this,
 	struct lock_list *first_parent;
 	int depth;
 
-	if (!debug_locks_off_graph_unlock() || debug_locks_silent)
+	if (!lockdep_new_report(hlock_class(check_src), hlock_class(check_tgt)))
 		return;
 
 	this->trace = save_trace();
@@ -2614,7 +2634,7 @@ print_bad_irq_dependency(struct task_struct *curr,
 			 enum lock_usage_bit bit2,
 			 const char *irqclass)
 {
-	if (!debug_locks_off_graph_unlock() || debug_locks_silent)
+	if (!lockdep_new_report(hlock_class(prev), hlock_class(next)))
 		return;
 
 	nbcon_cpu_emergency_enter();
@@ -2919,7 +2939,7 @@ static int check_irq_usage(struct task_struct *curr, struct held_lock *prev,
 				 backward_bit, forward_bit,
 				 state_name(backward_bit));
 
-	return 0;
+	return 2;
 }
 
 #else
@@ -3036,7 +3056,7 @@ print_deadlock_bug(struct task_struct *curr, struct held_lock *prev,
 {
 	struct lock_class *class = hlock_class(prev);
 
-	if (!debug_locks_off_graph_unlock() || debug_locks_silent)
+	if (!lockdep_new_report(class, hlock_class(next)))
 		return;
 
 	nbcon_cpu_emergency_enter();
@@ -3115,7 +3135,7 @@ check_deadlock(struct task_struct *curr, struct held_lock *next)
 			return 2;
 
 		print_deadlock_bug(curr, prev, next);
-		return 0;
+		return 2;
 	}
 	return 1;
 }
@@ -3149,6 +3169,7 @@ check_prev_add(struct task_struct *curr, struct held_lock *prev,
 {
 	struct lock_list *entry;
 	enum bfs_result ret;
+	int irq_ret;
 
 	if (!hlock_class(prev)->key || !hlock_class(next)->key) {
 		/*
@@ -3187,11 +3208,15 @@ check_prev_add(struct task_struct *curr, struct held_lock *prev,
 	 * in the graph whose neighbours are to be checked.
 	 */
 	ret = check_noncircular(next, prev, trace);
-	if (unlikely(bfs_error(ret) || ret == BFS_RMATCH))
+	if (unlikely(bfs_error(ret)))
 		return 0;
+	/* reported: leave this dependency out, the graph stays free of cycles */
+	if (unlikely(ret == BFS_RMATCH))
+		return 2;
 
-	if (!check_irq_usage(curr, prev, next))
-		return 0;
+	irq_ret = check_irq_usage(curr, prev, next);
+	if (irq_ret != 1)
+		return irq_ret;
 
 	/*
 	 * Is the <prev> -> <next> dependency already present?
