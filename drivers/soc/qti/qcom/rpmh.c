@@ -607,6 +607,7 @@ EXPORT_SYMBOL_GPL(rpmh_invalidate);
 int rpmh_mode_solver_set(const struct device *dev, bool enable)
 {
 	int ret;
+	unsigned long flags;
 	struct rpmh_ctrlr *ctrlr = get_rpmh_ctrlr(dev);
 
 	if (rpmh_standalone)
@@ -615,11 +616,11 @@ int rpmh_mode_solver_set(const struct device *dev, bool enable)
 	if (!(ctrlr->flags & SOLVER_PRESENT))
 		return -EINVAL;
 
-	spin_lock(&ctrlr->cache_lock);
+	spin_lock_irqsave(&ctrlr->cache_lock, flags);
 	ret = rpmh_rsc_mode_solver_set(ctrlr_to_drv(ctrlr), enable);
 	if (!ret)
 		ctrlr->in_solver_mode = enable;
-	spin_unlock(&ctrlr->cache_lock);
+	spin_unlock_irqrestore(&ctrlr->cache_lock, flags);
 
 	return ret;
 }
