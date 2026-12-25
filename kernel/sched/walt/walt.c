@@ -5534,8 +5534,6 @@ static int walt_init_stop_handler(void *data)
 
 	atomic64_set(&walt_irq_work_lastq_ws, tick_sched_clock);
 
-	create_default_coloc_group();
-
 	walt_update_cluster_topology();
 
 	walt_disabled = false;
@@ -5543,6 +5541,8 @@ static int walt_init_stop_handler(void *data)
 	for_each_possible_cpu(cpu) {
 		raw_spin_unlock(&cpu_rq(cpu)->__lock);
 	}
+
+	create_default_coloc_group();
 	read_unlock(&tasklist_lock);
 	return 0;
 }
