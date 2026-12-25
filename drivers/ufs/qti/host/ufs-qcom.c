@@ -209,6 +209,7 @@ static int ufs_qcom_init_sysfs(struct ufs_hba *hba);
 static int ufs_qcom_update_qos_constraints(struct qos_cpu_group *qcg,
 					   enum constraint type);
 static int ufs_qcom_unvote_qos_all(struct ufs_hba *hba);
+static void ufs_qcom_unvote_work(struct work_struct *work);
 static void ufs_qcom_parse_g4_workaround_flag(struct ufs_qcom_host *host);
 static int ufs_qcom_mod_min_cpufreq(unsigned int cpu, s32 new_val);
 static int ufs_qcom_config_shared_ice(struct ufs_qcom_host *host);
@@ -2637,27 +2638,35 @@ static void ufs_qcom_set_caps(struct ufs_hba *hba)
 		host->caps |= UFS_QCOM_CAP_SHARED_ICE;
 }
 
-static int ufs_qcom_unvote_qos_all(struct ufs_hba *hba)
+static void ufs_qcom_unvote_work(struct work_struct *work)
 {
-	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
-	struct ufs_qcom_qos_req *ufs_qos_req = host->ufs_qos;
-	struct qos_cpu_group *qcg;
-	int err = 0, i;
+	struct ufs_qcom_qos_req *qr = container_of(work, struct ufs_qcom_qos_req,
+						   unvote_work);
+	struct qos_cpu_group *qcg = qr->qcg;
+	int err, i;
 
-	if (!host->ufs_qos)
-		return 0;
-
-	qcg = ufs_qos_req->qcg;
-	for (i = 0; i < ufs_qos_req->num_groups; i++, qcg++) {
-		flush_work(&qcg->vwork);
+	for (i = 0; i < qr->num_groups; i++, qcg++) {
 		if (!qcg->voted)
 			continue;
 		err = ufs_qcom_update_qos_constraints(qcg, QOS_MAX);
 		if (err)
-			dev_err(hba->dev, "Failed (%d) removing qos grp(%d)\n",
-				err, i);
+			dev_err(qcg->host->hba->dev,
+				"Failed (%d) removing qos grp(%d)\n", err, i);
 	}
-	return err;
+}
+
+/*
+ * Called while the clocks are gated, when I/O may already wait for them. The PM
+ * QoS lock can be held by a clock scaling request that waits for that I/O, so
+ * leave it to the single threaded queue, which also runs the votes.
+ */
+static int ufs_qcom_unvote_qos_all(struct ufs_hba *hba)
+{
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+
+	if (host->ufs_qos && host->ufs_qos->workq)
+		queue_work(host->ufs_qos->workq, &host->ufs_qos->unvote_work);
+	return 0;
 }
 
 static void ufs_qcom_wait_for_cq_hp_update(struct ufs_hba *hba)
@@ -3065,6 +3074,7 @@ static int ufs_qcom_setup_qos(struct ufs_hba *hba)
 			INIT_DELAYED_WORK(&host->fwork, ufs_qcom_cpufreq_dwork);
 		}
 	}
+	INIT_WORK(&qr->unvote_work, ufs_qcom_unvote_work);
 	qr->workq = create_singlethread_workqueue("qc_ufs_qos_swq");
 	if (qr->workq)
 		return 0;
