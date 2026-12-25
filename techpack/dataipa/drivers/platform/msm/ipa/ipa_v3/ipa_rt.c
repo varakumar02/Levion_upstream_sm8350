@@ -202,10 +202,11 @@ static int ipa_translate_rt_tbl_to_hw_fmt(enum ipa_ip_type ip,
 				tbl_mem_buf += entry->hw_len;
 			}
 
-			if (tbl->curr_mem[rlt].phys_base) {
-				WARN_ON(tbl->prev_mem[rlt].phys_base);
+			/* prev_mem still set: the last commit never reached the HW */
+			if (tbl->prev_mem[rlt].phys_base)
+				ipahal_free_dma_mem(&tbl->curr_mem[rlt]);
+			else
 				tbl->prev_mem[rlt] = tbl->curr_mem[rlt];
-			}
 			tbl->curr_mem[rlt] = tbl_mem;
 		} else {
 			offset = body_i - base + body_ofst;
@@ -274,7 +275,8 @@ static void __ipa_reap_sys_rt_tbls(enum ipa_ip_type ip)
 	set = &ipa3_ctx->reap_rt_tbl_set[ip];
 	list_for_each_entry_safe(tbl, next, &set->head_rt_tbl_list, link) {
 		for (i = 0; i < IPA_RULE_TYPE_MAX; i++) {
-			WARN_ON(tbl->prev_mem[i].phys_base != 0);
+			if (tbl->prev_mem[i].phys_base)
+				ipahal_free_dma_mem(&tbl->prev_mem[i]);
 			if (tbl->curr_mem[i].phys_base) {
 				IPADBG_LOW(
 				"reaping sys rt tbl name=%s ip=%d rlt=%d\n",
