@@ -2269,7 +2269,7 @@ static int __ref shortc_thread_main(void *data)
 	while (!kthread_should_stop()) {
 		set_current_state(TASK_RUNNING);
 		oplus_chg_short_c_battery_check(chip);
-		set_current_state(TASK_UNINTERRUPTIBLE);
+		set_current_state(TASK_IDLE);
 		schedule();
 	}
 	return rc;

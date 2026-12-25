@@ -563,7 +563,7 @@ static int __init kernel_fb_init(void)
 	INIT_LIST_HEAD(&g_pkts->packets);
 	spin_lock_init(&g_pkts->wlock);
 
-	g_pkts->flush_task = kthread_create(fb_flush_thread, g_pkts, "fb_flush");
+	g_pkts->flush_task = kthread_run(fb_flush_thread, g_pkts, "fb_flush");
 	if (!g_pkts->flush_task) {
 		pr_err("failed to kthread_create fb_flush\n");
 		ret =  -ENODEV;
