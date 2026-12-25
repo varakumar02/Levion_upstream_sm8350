@@ -107,22 +107,22 @@ int qrtr_get_service_id(unsigned int node_id, unsigned int port_id)
 {
 	struct qrtr_server *srv;
 	struct qrtr_node *node;
-	unsigned long index;
+	unsigned long index, flags;
 	unsigned int svc_id;
 
 	node = xa_load(&nodes, node_id);
 	if (!node)
 		return -EINVAL;
 
-	xa_lock(&node->servers);
+	xa_lock_irqsave(&node->servers, flags);
 	xa_for_each(&node->servers, index, srv) {
 		if (srv->node == node_id && srv->port == port_id) {
 			svc_id = srv->service;
-			xa_unlock(&node->servers);
+			xa_unlock_irqrestore(&node->servers, flags);
 			return svc_id;
 		}
 	}
-	xa_unlock(&node->servers);
+	xa_unlock_irqrestore(&node->servers, flags);
 
 	return -EINVAL;
 }
