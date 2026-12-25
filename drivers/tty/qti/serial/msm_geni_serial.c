@@ -5245,6 +5245,9 @@ static void msm_geni_serial_termios_cfg(struct uart_port *uport,
  *
  * @uport: pointer to uart port
  *
+ * Called from the runtime resume callback, so the port is already powered and
+ * must not take a runtime PM reference here.
+ *
  * Return: 0 on success else returns a error
  */
 static int msm_geni_serial_reconfigure_baud_rate(struct uart_port *uport)
@@ -5261,15 +5264,6 @@ static int msm_geni_serial_reconfigure_baud_rate(struct uart_port *uport)
 		return -EINVAL;
 
 	UART_LOG_DBG(port->ipc_log_misc, uport->dev, "%s: start %d\n", __func__, true);
-
-	if (!uart_console(uport)) {
-		ret = msm_geni_serial_power_on(uport);
-		if (ret) {
-			UART_LOG_DBG(port->ipc_log_misc, uport->dev,
-				     "%s: Failed to vote clock on:%d\n", __func__, ret);
-			return -EINVAL;
-		}
-	}
 
 	if (port->tx_wq)
 		flush_workqueue(port->tx_wq);
@@ -5294,8 +5288,6 @@ static int msm_geni_serial_reconfigure_baud_rate(struct uart_port *uport)
 			     "%s: baud %d\n", __func__, port->cur_baud);
 
 	msm_geni_serial_start_rx(uport);
-	if (!uart_console(uport))
-		msm_geni_serial_power_off(uport);
 	geni_capture_stop_time(&port->se, port->ipc_log_kpi, __func__,
 			       port->uart_kpi, start_time, 0, 0);
 	return ret;
