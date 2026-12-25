@@ -2627,11 +2627,10 @@ static void ufs_qcom_set_caps(struct ufs_hba *hba)
 		if (!host->disable_wb_support)
 			hba->caps |= UFSHCD_CAP_WB_EN;
 
-		if (ufs_qcom_is_genpd_supported(hba)) {
-			hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
+		hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
+		if (ufs_qcom_is_genpd_supported(hba))
 			hba->caps &= ~(UFSHCD_CAP_CLK_GATING |
 				     UFSHCD_CAP_HIBERN8_WITH_CLK_GATING);
-		}
 	}
 
 	if (host->hw_ver.major >= 0x5)
@@ -4077,6 +4076,9 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 	if (!host->disable_lpm && ufs_qcom_is_genpd_supported(hba)) {
 		hba->host->rpm_autosuspend_delay = UFS_QCOM_AUTO_SUSPEND_DELAY;
 		hba->rpm_lvl = 1;
+	} else if (!host->disable_lpm) {
+		/* no power domain: a wakeup costs more, wait longer */
+		hba->host->rpm_autosuspend_delay = 3000;
 	}
 
 	ufs_qcom_get_device_id(host);
