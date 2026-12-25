@@ -397,6 +397,7 @@
 
 		msm_cam_smmu_ife {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iova-best-fit;
 			qcom,iommu-faults = "non-fatal";
 			iommus = <&apps_smmu 0x800 0x440>,
 				<&apps_smmu 0x840 0x440>,
@@ -422,6 +423,7 @@
 
 		msm_cam_smmu_jpeg {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iova-best-fit;
 			qcom,iommu-faults = "non-fatal";
 			iommus = <&apps_smmu 0x2040 0x400>,
 				<&apps_smmu 0x2440 0x400>;
@@ -450,6 +452,7 @@
 
 		cam_smmu_icp: msm_cam_smmu_icp {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iova-best-fit;
 			iommus = <&apps_smmu 0x20E2 0x400>,
 				<&apps_smmu 0x24E2 0x400>,
 				<&apps_smmu 0x2000 0x400>,
@@ -514,6 +517,7 @@
 
 		msm_cam_smmu_cpas_cdm {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iova-best-fit;
 			qcom,iommu-faults = "non-fatal";
 			iommus = <&apps_smmu 0x20C0 0x400>,
 				<&apps_smmu 0x24C0 0x400>;
@@ -536,6 +540,7 @@
 
 		msm_cam_smmu_secure {
 			compatible = "qcom,msm-cam-smmu-cb";
+			qcom,iova-best-fit;
 			cam-smmu-label = "cam-secure";
 			qcom,secure-cb;
 		};

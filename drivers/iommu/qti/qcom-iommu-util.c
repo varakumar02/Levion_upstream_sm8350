@@ -596,8 +596,10 @@ static void init_iovad_attr(void *unused, struct device *dev,
 	if (of_property_read_bool(node, "qcom,iova-best-fit"))
 		iovad_set_best_fit_iova(iovad);
 
-	if (!of_property_read_u32(node, "qcom,iova-max-align-shift", &shift))
-		iovad_set_max_align_shift(iovad, (unsigned long)shift);
+	/* Same 2 MB default as CONFIG_IOMMU_IOVA_ALIGNMENT=9 had on 5.4 */
+	if (of_property_read_u32(node, "qcom,iova-max-align-shift", &shift))
+		shift = 9;
+	iovad_set_max_align_shift(iovad, (unsigned long)shift);
 }
 
 static void register_iommu_iovad_init_alloc_algo_vh(void)

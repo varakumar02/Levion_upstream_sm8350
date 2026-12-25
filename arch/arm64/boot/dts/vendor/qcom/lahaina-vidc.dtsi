@@ -74,6 +74,7 @@
 		/* The 6.12 SMMU uses coherent page-table walks for these banks. */
 		venus_ns_cb: non_secure_cb {
 			compatible = "qcom,msm-vidc,context-bank";
+			qcom,iova-best-fit;
 			label = "venus_ns";
 			iommus = <&apps_smmu 0x2100 0x0400>;
 			memory-region = <&venus_ns_iova>;
@@ -85,6 +86,7 @@
 
 		venus_nonpixel_cb: secure_non_pixel_cb {
 			compatible = "qcom,msm-vidc,context-bank";
+			qcom,iova-best-fit;
 			label = "venus_sec_non_pixel";
 			iommus = <&apps_smmu 0x2104 0x0400>;
 			memory-region = <&venus_nonpixel_iova>;
@@ -97,6 +99,7 @@
 
 		venus_bitstream_cb: secure_bitstream_cb {
 			compatible = "qcom,msm-vidc,context-bank";
+			qcom,iova-best-fit;
 			label = "venus_sec_bitstream";
 			iommus = <&apps_smmu 0x2101 0x0404>;
 			memory-region = <&venus_bitstream_iova>;
@@ -109,6 +112,7 @@
 
 		venus_pixel_cb: secure_pixel_cb {
 			compatible = "qcom,msm-vidc,context-bank";
+			qcom,iova-best-fit;
 			label = "venus_sec_pixel";
 			iommus = <&apps_smmu 0x2103 0x0400>;
 			memory-region = <&venus_pixel_iova>;
