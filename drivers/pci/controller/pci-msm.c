@@ -11982,11 +11982,15 @@ static void msm_pcie_handle_drv_pc_ctrl(struct msm_pcie_dev_t *pcie_dev,
 		queue_work(mpcie_wq, &pcie_dev->drv_disable_pc_work);
 	} else {
 		queue_work(mpcie_wq, &pcie_dev->drv_enable_pc_work);
-
-		/* make sure enable pc happens asap */
-		flush_work(&pcie_dev->drv_enable_pc_work);
 	}
 	mutex_unlock(&pcie_dev->drv_pc_lock);
+
+	/*
+	 * Make sure enable pc happens asap. Wait without drv_pc_lock: the
+	 * connect worker takes it and may be ahead in the same queue.
+	 */
+	if (!(options & MSM_PCIE_CONFIG_NO_DRV_PC))
+		flush_work(&pcie_dev->drv_enable_pc_work);
 }
 
 static int msm_pcie_handle_pm_suspend(struct msm_pcie_dev_t *pcie_dev,
