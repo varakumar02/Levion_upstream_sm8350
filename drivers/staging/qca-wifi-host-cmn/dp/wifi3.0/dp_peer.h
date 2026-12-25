@@ -2260,9 +2260,9 @@ static inline void
 dp_txrx_peer_lock(struct dp_peer *peer)
 {
 	if (IS_MLO_DP_LINK_PEER(peer))
-		qdf_spin_lock(&peer->mld_peer->txrx_peer_lock);
+		qdf_spin_lock_bh(&peer->mld_peer->txrx_peer_lock);
 	else
-		qdf_spin_lock(&peer->txrx_peer_lock);
+		qdf_spin_lock_bh(&peer->txrx_peer_lock);
 }
 
 /**
@@ -2275,9 +2275,9 @@ static inline void
 dp_txrx_peer_unlock(struct dp_peer *peer)
 {
 	if (IS_MLO_DP_LINK_PEER(peer))
-		qdf_spin_unlock(&peer->mld_peer->txrx_peer_lock);
+		qdf_spin_unlock_bh(&peer->mld_peer->txrx_peer_lock);
 	else
-		qdf_spin_unlock(&peer->txrx_peer_lock);
+		qdf_spin_unlock_bh(&peer->txrx_peer_lock);
 }
 
 /**
@@ -2521,7 +2521,7 @@ struct dp_txrx_peer *dp_get_txrx_peer(struct dp_peer *peer)
 static inline void
 dp_txrx_peer_lock(struct dp_peer *peer)
 {
-	qdf_spin_lock(&peer->txrx_peer_lock);
+	qdf_spin_lock_bh(&peer->txrx_peer_lock);
 }
 
 /**
@@ -2533,7 +2533,7 @@ dp_txrx_peer_lock(struct dp_peer *peer)
 static inline void
 dp_txrx_peer_unlock(struct dp_peer *peer)
 {
-	qdf_spin_unlock(&peer->txrx_peer_lock);
+	qdf_spin_unlock_bh(&peer->txrx_peer_lock);
 }
 
 static inline

@@ -6114,7 +6114,7 @@ static QDF_STATUS dp_txrx_peer_detach(struct dp_soc *soc, struct dp_peer *peer)
 	struct dp_pdev *pdev;
 	struct cdp_txrx_peer_params_update params = {0};
 
-	qdf_spin_lock(&peer->txrx_peer_lock);
+	qdf_spin_lock_bh(&peer->txrx_peer_lock);
 	/* dp_txrx_peer exists for mld peer and legacy peer */
 	if (peer->txrx_peer) {
 		txrx_peer = peer->txrx_peer;
@@ -6147,7 +6147,7 @@ static QDF_STATUS dp_txrx_peer_detach(struct dp_soc *soc, struct dp_peer *peer)
 
 		qdf_mem_free(txrx_peer);
 	}
-	qdf_spin_unlock(&peer->txrx_peer_lock);
+	qdf_spin_unlock_bh(&peer->txrx_peer_lock);
 
 	return QDF_STATUS_SUCCESS;
 }
