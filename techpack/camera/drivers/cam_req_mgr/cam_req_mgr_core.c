@@ -4931,7 +4931,12 @@ int cam_req_mgr_link_control(struct cam_req_mgr_link_control *control)
 			}
 			/* Pause the timer before sensor stream on */
 			link->watchdog->pause_timer = true;
-			/* notify nodes */
+			/*
+			 * notify nodes. They take their own mutex, which
+			 * cam_req_mgr_cb_add_req() callers hold while waiting for
+			 * link->lock. crm_lock keeps the link and l_dev in place.
+			 */
+			mutex_unlock(&link->lock);
 			for (j = 0; j < link->num_devs; j++) {
 				dev = &link->l_dev[j];
 				evt_data.evt_type = CAM_REQ_MGR_LINK_EVT_RESUME;
@@ -4941,8 +4946,14 @@ int cam_req_mgr_link_control(struct cam_req_mgr_link_control *control)
 				if (dev->ops && dev->ops->process_evt)
 					dev->ops->process_evt(&evt_data);
 			}
+			mutex_lock(&link->lock);
 		} else if (control->ops == CAM_REQ_MGR_LINK_DEACTIVATE) {
-			/* notify nodes */
+			/*
+			 * notify nodes. They take their own mutex, which
+			 * cam_req_mgr_cb_add_req() callers hold while waiting for
+			 * link->lock. crm_lock keeps the link and l_dev in place.
+			 */
+			mutex_unlock(&link->lock);
 			for (j = 0; j < link->num_devs; j++) {
 				dev = &link->l_dev[j];
 				evt_data.evt_type = CAM_REQ_MGR_LINK_EVT_PAUSE;
@@ -4952,6 +4963,7 @@ int cam_req_mgr_link_control(struct cam_req_mgr_link_control *control)
 				if (dev->ops && dev->ops->process_evt)
 					dev->ops->process_evt(&evt_data);
 			}
+			mutex_lock(&link->lock);
 			/* Destroy SOF watchdog timer */
 			spin_lock_bh(&link->link_state_spin_lock);
 			link->state = CAM_CRM_LINK_STATE_IDLE;
