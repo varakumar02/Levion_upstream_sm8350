@@ -285,7 +285,14 @@ QDF_STATUS qdf_mutex_create(qdf_mutex_t *lock, const char *func, int line);
  *
  * Return: QDF_STATUS_SUCCESS on success, else QDF_STATUS failure
  */
-#define qdf_mutex_create(lock) qdf_mutex_create(lock, __func__, __LINE__)
+#define qdf_mutex_create(_lock) ({ \
+	static struct lock_class_key __key; \
+	qdf_mutex_t *__m = (_lock); \
+	QDF_STATUS __status = qdf_mutex_create(__m, __func__, __LINE__); \
+	/* one lockdep class for each mutex, not one for all */ \
+	lockdep_set_class_and_name(&__m->m_lock, &__key, #_lock); \
+	__status; \
+})
 
 /**
  * qdf_mutex_acquire() - acquire a QDF lock
@@ -354,7 +361,13 @@ static inline void qdf_spinlock_create(qdf_spinlock_t *lock, const char *func,
  *
  * Return: none
  */
-#define qdf_spinlock_create(lock) qdf_spinlock_create(lock, __func__, __LINE__)
+#define qdf_spinlock_create(_lock) do { \
+	static struct lock_class_key __key; \
+	qdf_spinlock_t *__l = (_lock); \
+	qdf_spinlock_create(__l, __func__, __LINE__); \
+	/* one lockdep class for each lock, not one for each file */ \
+	lockdep_set_class_and_name(&__l->lock.spinlock, &__key, #_lock); \
+} while (0)
 
 /**
  * qdf_spinlock_destroy() - Delete a spinlock
