@@ -1347,6 +1347,7 @@ static void register_tri_key_dev_work(struct work_struct *work)
 
 
 
+	mutex_init(&chip->mtx);
 	INIT_WORK(&chip->dwork, tri_key_dev_work);
 	hrtimer_init(&tri_key_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	tri_key_timer.function = tri_key_status_timeout;
