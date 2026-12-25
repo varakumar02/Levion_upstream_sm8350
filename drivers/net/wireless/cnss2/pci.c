@@ -1444,6 +1444,7 @@ static int cnss_pci_reg_read(struct cnss_pci_data *pci_priv,
 {
 	int ret;
 	struct cnss_plat_data *plat_priv = pci_priv->plat_priv;
+	unsigned long flags = 0;
 	bool in_panic;
 
 	if (!in_interrupt() && !irqs_disabled()) {
@@ -1464,7 +1465,7 @@ static int cnss_pci_reg_read(struct cnss_pci_data *pci_priv,
 	 */
 	in_panic = test_bit(CNSS_IN_PANIC, &plat_priv->driver_state);
 	if (!in_panic)
-		spin_lock_bh(&pci_reg_window_lock);
+		spin_lock_irqsave(&pci_reg_window_lock, flags);
 
 	ret = cnss_pci_select_window(pci_priv, offset);
 	if (ret)
@@ -1475,7 +1476,7 @@ static int cnss_pci_reg_read(struct cnss_pci_data *pci_priv,
 
 out:
 	if (!in_panic)
-		spin_unlock_bh(&pci_reg_window_lock);
+		spin_unlock_irqrestore(&pci_reg_window_lock, flags);
 	return ret;
 }
 
@@ -1484,6 +1485,7 @@ static int cnss_pci_reg_write(struct cnss_pci_data *pci_priv, u32 offset,
 {
 	int ret;
 	struct cnss_plat_data *plat_priv = pci_priv->plat_priv;
+	unsigned long flags = 0;
 	bool in_panic;
 
 	if (!in_interrupt() && !irqs_disabled()) {
@@ -1501,7 +1503,7 @@ static int cnss_pci_reg_write(struct cnss_pci_data *pci_priv, u32 offset,
 	/* Same constraint as PCI register read in panic */
 	in_panic = test_bit(CNSS_IN_PANIC, &plat_priv->driver_state);
 	if (!in_panic)
-		spin_lock_bh(&pci_reg_window_lock);
+		spin_lock_irqsave(&pci_reg_window_lock, flags);
 
 	ret = cnss_pci_select_window(pci_priv, offset);
 	if (ret)
@@ -1512,7 +1514,7 @@ static int cnss_pci_reg_write(struct cnss_pci_data *pci_priv, u32 offset,
 
 out:
 	if (!in_panic)
-		spin_unlock_bh(&pci_reg_window_lock);
+		spin_unlock_irqrestore(&pci_reg_window_lock, flags);
 
 	return ret;
 }
@@ -2166,13 +2168,13 @@ int cnss_pci_shutdown_cleanup(struct cnss_pci_data *pci_priv)
 
 void cnss_pci_lock_reg_window(struct device *dev, unsigned long *flags)
 {
-	spin_lock_bh(&pci_reg_window_lock);
+	spin_lock_irqsave(&pci_reg_window_lock, *flags);
 }
 EXPORT_SYMBOL(cnss_pci_lock_reg_window);
 
 void cnss_pci_unlock_reg_window(struct device *dev, unsigned long *flags)
 {
-	spin_unlock_bh(&pci_reg_window_lock);
+	spin_unlock_irqrestore(&pci_reg_window_lock, *flags);
 }
 EXPORT_SYMBOL(cnss_pci_unlock_reg_window);
 
