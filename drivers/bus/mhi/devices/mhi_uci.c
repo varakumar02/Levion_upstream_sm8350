@@ -597,9 +597,9 @@ static void mhi_uci_remove(struct mhi_device *mhi_dev)
 
 	/* disable the node */
 	spin_lock_irq(&uci_dev->dl_chan.lock);
-	spin_lock_irq(&uci_dev->ul_chan.lock);
+	spin_lock_nested(&uci_dev->ul_chan.lock, SINGLE_DEPTH_NESTING);
 	uci_dev->enabled = false;
-	spin_unlock_irq(&uci_dev->ul_chan.lock);
+	spin_unlock(&uci_dev->ul_chan.lock);
 	spin_unlock_irq(&uci_dev->dl_chan.lock);
 	wake_up(&uci_dev->dl_chan.wq);
 	wake_up(&uci_dev->ul_chan.wq);
@@ -651,15 +651,15 @@ static int mhi_uci_probe(struct mhi_device *mhi_dev,
 	snprintf(node_name, sizeof(node_name), "%s_pipe_%d",
 		 dev_name(mhi_dev->dev.parent), mhi_dev->ul_chan_id);
 
-	mutex_lock(&uci_dev->mutex);
 	mutex_lock(&mhi_uci_drv.lock);
+	mutex_lock(&uci_dev->mutex);
 
 	uci_dev->devt = MKDEV(mhi_uci_drv.major, minor);
 	uci_dev->dev = device_create(mhi_uci_drv.class, &mhi_dev->dev,
 				     uci_dev->devt, uci_dev, "%s", node_name);
 	if (IS_ERR(uci_dev->dev)) {
-		mutex_unlock(&mhi_uci_drv.lock);
 		mutex_unlock(&uci_dev->mutex);
+		mutex_unlock(&mhi_uci_drv.lock);
 		mutex_destroy(&uci_dev->mutex);
 		ret = PTR_ERR(uci_dev->dev);
 		kfree(uci_dev);
@@ -691,8 +691,8 @@ static int mhi_uci_probe(struct mhi_device *mhi_dev,
 	uci_dev->enabled = true;
 
 	list_add(&uci_dev->node, &mhi_uci_drv.head);
-	mutex_unlock(&mhi_uci_drv.lock);
 	mutex_unlock(&uci_dev->mutex);
+	mutex_unlock(&mhi_uci_drv.lock);
 
 	MSG_LOG("channel:%s successfully probed\n", mhi_dev->name);
 
