@@ -214,27 +214,22 @@
 		interrupts = <GIC_SPI 243 IRQ_TYPE_LEVEL_HIGH>;
 	};
 
-	thermal_ddr_freq_table: thermal-ddr-freq-table {
-		qcom,freq-tbl = <0>,
-				<1720000>,
-				<2086000>,
-				<2597000>,
-				<2929000>,
-				<3879000>,
-				<5161000>,
-				<5931000>,
-				<6515000>,
-				<7980000>,
-				<8136000>,
-				<10437000>,
-				<12191000>;
-	};
-
 	ddr_cdev: qcom,ddr-cdev {
 		compatible = "qcom,ddr-cooling-device";
 		#cooling-cells = <2>;
-		qcom,bus-width = <4>;
-		qcom,freq-table = <&thermal_ddr_freq_table>;
+		qcom,bus-width = <1>;
+		qcom,freq-table = <1720000>,
+				  <2086000>,
+				  <2597000>,
+				  <2929000>,
+				  <3879000>,
+				  <5161000>,
+				  <5931000>,
+				  <6515000>,
+				  <7980000>,
+				  <8136000>,
+				  <10437000>,
+				  <12191000>;
 		interconnects = <&mc_virt MASTER_LLCC &mc_virt SLAVE_EBI1>;
 	};
 };
@@ -1090,7 +1085,7 @@
 
 			pop_cdev1 {
 				trip = <&pop_trip1>;
-				cooling-device = <&ddr_cdev 0 5>;
+				cooling-device = <&ddr_cdev 5 5>;
 			};
 		};
 	};
