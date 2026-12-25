@@ -286,7 +286,9 @@ static unsigned long io_pgtable_alloc_scan_objects(struct shrinker *shrinker,
 	u32 vmid;
 	LIST_HEAD(freelist);
 
-	mutex_lock(&page_pool_xa_lock);
+	/* the holder may be allocating and have ended up here itself */
+	if (!mutex_trylock(&page_pool_xa_lock))
+		return SHRINK_STOP;
 	xa_for_each(&page_pool_xa, index, pool) {
 		count += scan_page_pool(pool, &freelist, nr_to_scan - count);
 		if (count >= nr_to_scan)
