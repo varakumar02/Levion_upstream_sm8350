@@ -2325,9 +2325,12 @@ static int LZ4HC_compress_optimal(LZ4HC_CCtx_internal *ctx,
 	LZ4HC_optimal_t *const opt = (LZ4HC_optimal_t *)ALLOC(
 		sizeof(LZ4HC_optimal_t) * (LZ4_OPT_NUM + TRAILING_LITERALS));
 #else
-	LZ4HC_optimal_t
-		opt[LZ4_OPT_NUM +
-		    TRAILING_LITERALS]; /* ~64 KB, which is a bit large for stack... */
+	/* behind the context, inside LZ4_streamHC_t */
+	LZ4HC_optimal_t *const opt =
+		(LZ4HC_optimal_t *)((char *)ctx + LZ4HC_CCTX_SIZE);
+	LZ4_STATIC_ASSERT(sizeof(*ctx) <= LZ4HC_CCTX_SIZE);
+	LZ4_STATIC_ASSERT(sizeof(*opt) * (LZ4_OPT_NUM + TRAILING_LITERALS) <=
+			  LZ4HC_OPT_SIZE);
 #endif
 
 	const BYTE *ip = (const BYTE *)source;

@@ -247,8 +247,9 @@ struct LZ4HC_CCtx_internal {
 	const LZ4HC_CCtx_internal *dictCtx;
 };
 
-#define LZ4_STREAMHC_MINSIZE                                                   \
-	262200 /* static size, for inter-version compatibility */
+#define LZ4HC_CCTX_SIZE 262200
+#define LZ4HC_OPT_SIZE 65584 /* table of the optimal parser, too large for the stack */
+#define LZ4_STREAMHC_MINSIZE (LZ4HC_CCTX_SIZE + LZ4HC_OPT_SIZE)
 union LZ4_streamHC_u {
 	char minStateSize[LZ4_STREAMHC_MINSIZE];
 	LZ4HC_CCtx_internal internal_donotuse;
