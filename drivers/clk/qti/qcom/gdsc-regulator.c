@@ -620,8 +620,9 @@ static int gdsc_set_mode(struct regulator_dev *rdev, unsigned int mode)
 		 * continuing.  This is needed to avoid an unclocked access
 		 * of the GDSC control register for GDSCs whose register access
 		 * is gated by the parent supply enable state in hardware.
+		 * The order is always child first, then parent.
 		 */
-		ww_mutex_lock(&parent_rdev->mutex, NULL);
+		mutex_lock_nested(&parent_rdev->mutex.base, SINGLE_DEPTH_NESTING);
 
 		if (!parent_rdev->use_count) {
 			dev_err(&rdev->dev,
