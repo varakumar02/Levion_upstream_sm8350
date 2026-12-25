@@ -438,6 +438,11 @@ int msm_cvp_smem_cache_operations(struct dma_buf *dbuf,
 			break;
 		rc = dma_buf_end_cpu_access_partial(dbuf, DMA_FROM_DEVICE,
 				offset, size);
+		if (rc)
+			break;
+		/* Since 5.19 the FROM_DEVICE sync above only cleans the cache */
+		rc = dma_buf_begin_cpu_access_partial(dbuf, DMA_FROM_DEVICE,
+				offset, size);
 		break;
 	default:
 		dprintk(CVP_ERR, "%s: cache (%d) operation not supported\n",
