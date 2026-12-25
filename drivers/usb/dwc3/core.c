@@ -720,6 +720,10 @@ static int dwc3_ss_phy_setup(struct dwc3 *dwc, int index)
 	if (dwc->dis_del_phy_power_chg_quirk)
 		reg &= ~DWC3_GUSB3PIPECTL_DEPOCHANGE;
 
+	if (device_property_read_bool(dwc->dev, "snps,ssp-u3-u0-quirk"))
+		reg |= DWC3_GUSB3PIPECTL_UX_EXIT_PX |
+		       DWC3_GUSB3PIPECTL_P3EXSIGP2;
+
 	dwc3_writel(dwc->regs, DWC3_GUSB3PIPECTL(index), reg);
 
 	return 0;
