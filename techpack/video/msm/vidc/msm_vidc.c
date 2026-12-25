@@ -307,9 +307,11 @@ static bool valid_v4l2_buffer(struct v4l2_buffer *b,
 		b->type == INPUT_MPLANE ? INPUT_PORT :
 								MAX_PORT_NUM;
 
+	if (port == MAX_PORT_NUM)
+		return false;
+
 	f = &inst->fmts[port].v4l2_fmt;
-	return port != MAX_PORT_NUM &&
-		f->fmt.pix_mp.num_planes == b->length;
+	return f->fmt.pix_mp.num_planes == b->length;
 }
 
 int msm_vidc_release_buffer(void *instance, int type, unsigned int index)
