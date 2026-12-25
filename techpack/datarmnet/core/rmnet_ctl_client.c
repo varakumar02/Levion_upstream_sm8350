@@ -128,7 +128,7 @@ void *rmnet_ctl_register_client(struct rmnet_ctl_client_hooks *hook)
 	spin_lock(&client_lock);
 
 	/* Only support one client for now */
-	if (rcu_dereference(ctl_ep.client)) {
+	if (rcu_access_pointer(ctl_ep.client)) {
 		spin_unlock(&client_lock);
 		kfree(client);
 		return NULL;
@@ -150,7 +150,7 @@ int rmnet_ctl_unregister_client(void *handle)
 
 	spin_lock(&client_lock);
 
-	if (rcu_dereference(ctl_ep.client) != client) {
+	if (rcu_access_pointer(ctl_ep.client) != client) {
 		spin_unlock(&client_lock);
 		return -EINVAL;
 	}
@@ -174,7 +174,7 @@ int rmnet_ctl_send_client(void *handle, struct sk_buff *skb)
 	struct rmnet_ctl_dev *dev;
 	int rc = -EINVAL;
 
-	if (client != rcu_dereference(ctl_ep.client)) {
+	if (client != rcu_access_pointer(ctl_ep.client)) {
 		kfree_skb(skb);
 		return rc;
 	}

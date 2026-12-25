@@ -508,8 +508,7 @@ int dfc_qmap_client_init(void *port, int index, struct svc_info *psvc,
 		return -EINVAL;
 
 	/* Prevent double init */
-	data = rcu_dereference(qmap_dfc_data);
-	if (data)
+	if (rcu_access_pointer(qmap_dfc_data))
 		return -EINVAL;
 
 	data = kzalloc(sizeof(struct dfc_qmi_data), GFP_KERNEL);

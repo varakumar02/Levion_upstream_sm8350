@@ -649,7 +649,9 @@ void *rmnet_get_qos_pt(struct net_device *dev)
 
 	if (dev) {
 		priv = netdev_priv(dev);
-		return rcu_dereference(priv->qos_info);
+		return rcu_dereference_check(priv->qos_info,
+					     rcu_read_lock_bh_held() ||
+					     lockdep_rtnl_is_held());
 	}
 
 	return NULL;

@@ -248,6 +248,9 @@ static int rmnet_vnd_init(struct net_device *dev)
 		return err;
 	}
 
+	/* the real device below has the same type, keep their locks apart */
+	netdev_lockdep_set_classes(dev);
+
 	return 0;
 }
 
@@ -259,7 +262,7 @@ static void rmnet_vnd_uninit(struct net_device *dev)
 	gro_cells_destroy(&priv->gro_cells);
 	free_percpu(priv->pcpu_stats);
 
-	qos = rcu_dereference(priv->qos_info);
+	qos = rtnl_dereference(priv->qos_info);
 	RCU_INIT_POINTER(priv->qos_info, NULL);
 	qmi_rmnet_qos_exit_pre(qos);
 }
