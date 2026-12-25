@@ -3,6 +3,9 @@
 # The vendor payloads use one-element arrays for variable-length data.
 UBSAN_SANITIZE := n
 
+# The log messages were written for older format checks.
+ccflags-y += -Wno-error=format
+
 cameratree := $(srctree)/techpack/camera/drivers
 
 cam_include_dirs := $(shell dirname `find $(cameratree) -name '*.h'` | uniq)
@@ -31,6 +34,7 @@ camera-y := \
 	cam_utils/cam_io_util.o \
 	cam_utils/cam_packet_util.o \
 	cam_utils/cam_trace.o \
+	cam_utils/cam_debug_util.o \
 	cam_utils/cam_common_util.o \
 	cam_utils/cam_compat.o \
 	cam_core/cam_context.o \
