@@ -447,6 +447,7 @@
 	};
 
 	cpu-1-0-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 7>;
 		trips {
 			active-config0 {
@@ -473,6 +474,12 @@
 				type = "passive";
 			};
 
+			cpu10_config2: cpu10-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -495,10 +502,17 @@
 				trip = <&cpu10_config1>;
 				cooling-device = <&cpu4_hotplug 1 1>;
 			};
+
+			cpu10_cdev3 {
+				trip = <&cpu10_config2>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-1-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 8>;
 		trips {
 			active-config0 {
@@ -525,6 +539,12 @@
 				type = "passive";
 			};
 
+			cpu11_config2: cpu11-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -547,10 +567,17 @@
 				trip = <&cpu11_config1>;
 				cooling-device = <&cpu4_hotplug 0 1>;
 			};
+
+			cpu11_cdev3 {
+				trip = <&cpu11_config2>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-2-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 9>;
 		trips {
 			active-config0 {
@@ -577,6 +604,12 @@
 				type = "passive";
 			};
 
+			cpu12_config2: cpu12-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -599,10 +632,17 @@
 				trip = <&cpu12_config1>;
 				cooling-device = <&cpu5_hotplug 0 1>;
 			};
+
+			cpu12_cdev3 {
+				trip = <&cpu12_config2>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-3-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 10>;
 		trips {
 			active-config0 {
@@ -629,6 +669,12 @@
 				type = "passive";
 			};
 
+			cpu13_config2: cpu13-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -651,10 +697,17 @@
 				trip = <&cpu13_config1>;
 				cooling-device = <&cpu5_hotplug 0 1>;
 			};
+
+			cpu13_cdev3 {
+				trip = <&cpu13_config2>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-4-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 11>;
 		trips {
 			active-config0 {
@@ -681,6 +734,12 @@
 				type = "passive";
 			};
 
+			cpu14_config2: cpu14-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -703,10 +762,17 @@
 				trip = <&cpu14_config1>;
 				cooling-device = <&cpu6_hotplug 0 1>;
 			};
+
+			cpu14_cdev3 {
+				trip = <&cpu14_config2>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-5-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 12>;
 		trips {
 			active-config0 {
@@ -733,6 +799,12 @@
 				type = "passive";
 			};
 
+			cpu15_config2: cpu15-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -755,10 +827,17 @@
 				trip = <&cpu15_config1>;
 				cooling-device = <&cpu6_hotplug 0 1>;
 			};
+
+			cpu15_cdev3 {
+				trip = <&cpu15_config2>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-6-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 13>;
 		trips {
 			active-config0 {
@@ -785,6 +864,12 @@
 				type = "passive";
 			};
 
+			cpu16_config2: cpu16-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -807,10 +892,17 @@
 				trip = <&cpu16_config1>;
 				cooling-device = <&cpu7_hotplug 0 1>;
 			};
+
+			cpu16_cdev3 {
+				trip = <&cpu16_config2>;
+				cooling-device = <&CPU7 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
+			};
 		};
 	};
 
 	cpu-1-7-usr {
+		polling-delay-passive = <10>;
 		thermal-sensors = <&tsens0 14>;
 		trips {
 			active-config0 {
@@ -837,6 +929,12 @@
 				type = "passive";
 			};
 
+			cpu17_config2: cpu17-config2 {
+				temperature = <85000>;
+				hysteresis = <3000>;
+				type = "passive";
+			};
+
 			reset-mon-cfg {
 				temperature = <115000>;
 				hysteresis = <0>;
@@ -858,6 +956,12 @@
 			cpu17_cdev2 {
 				trip = <&cpu17_config1>;
 				cooling-device = <&cpu7_hotplug 0 1>;
+			};
+
+			cpu17_cdev3 {
+				trip = <&cpu17_config2>;
+				cooling-device = <&CPU7 THERMAL_NO_LIMIT
+						  (THERMAL_MAX_LIMIT - 8)>;
 			};
 		};
 	};
