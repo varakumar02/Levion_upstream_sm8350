@@ -19,6 +19,7 @@
 #include <linux/suspend.h>
 #include <linux/timer.h>
 #include <linux/thermal.h>
+#include <linux/umh.h>
 #include <linux/version.h>
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0))
 #include <linux/panic_notifier.h>
@@ -3765,6 +3766,15 @@ static int cnss_driver_recovery_hdlr(struct cnss_plat_data *plat_priv,
 		}
 		break;
 	}
+
+	/*
+	 * Firmware cannot be loaded while tasks are frozen for suspend. The
+	 * event work holds a wakeup source, so just wait for the thaw.
+	 */
+	if (usermodehelper_read_lock_wait(30 * HZ))
+		usermodehelper_read_unlock();
+	else
+		cnss_pr_err("Tasks are still frozen, recovery may fail\n");
 
 	set_bit(CNSS_DRIVER_RECOVERY, &plat_priv->driver_state);
 	ret = cnss_do_recovery(plat_priv, recovery_data->reason);
