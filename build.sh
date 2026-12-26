@@ -4,6 +4,8 @@
 # Usage:
 #   ./build.sh                 # full build: Image + dtb.img + dtbo.img + signed zip
 #   ./build.sh -d | --dirty    # skip the clean step, rebuild only what changed (any mode)
+#   ./build.sh -b | --reuse-btf  # dirty build that keeps the type info (BTF) of the last
+#                              # normal build: saves ~18 GB RAM, for local tests only
 #   ./build.sh --image         # only build Image, dtb.img and dtbo.img (no zip)
 #   ./build.sh --dtbo          # only rebuild dtb.img and dtbo.img
 #   ./build.sh --obj mm/memory.o   # compile one object or folder and stop
@@ -43,7 +45,7 @@ green()  { echo -e "\e[1;32m$*\e[0m"; }
 yellow() { echo -e "\e[1;93m$*\e[0m"; }
 die()    { echo -e "\e[1;31m[✗] $*\e[0m"; exit 1; }
 
-MODE="all"; DIRTY=0; OBJ_TARGET=""
+MODE="all"; DIRTY=0; REUSE_BTF=0; OBJ_TARGET=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --image) MODE="image"; shift ;;
@@ -54,7 +56,8 @@ while [[ $# -gt 0 ]]; do
             [ -n "${OBJ_TARGET}" ] || die "--obj needs a path, e.g. --obj mm/memory.o"
             shift 2 ;;
         -d|--dirty) DIRTY=1; shift ;;
-        -h|--help)  sed -n '2,20p' "$0"; exit 0 ;;
+        -b|--reuse-btf) DIRTY=1; REUSE_BTF=1; shift ;;
+        -h|--help)  sed -n '2,22p' "$0"; exit 0 ;;
         *) die "Unknown arg: $1" ;;
     esac
 done
@@ -106,6 +109,44 @@ configure() {
     ! grep -E '^CONFIG_[A-Za-z0-9_]+=m$' "${OUT}/.config" || die "All drivers must be built in (=y), see the =m options above"
 }
 
+# The tree and config the saved type info belongs to
+source_state() { local s; s="$(git -C "${KDIR}" stash create)"; echo "${s:-$(git -C "${KDIR}" rev-parse HEAD)}"; }
+
+save_btf() {
+    [ -s "${OUT}/.tmp_vmlinux1.btf.o" ] || return 0
+    cp "${OUT}/.tmp_vmlinux1.btf.o" "${OUT}/.levion_btf.o"
+    cp "${OUT}/.config" "${OUT}/.levion_btf.config"
+    echo "${BUILT_FROM}" > "${OUT}/.levion_btf.commit"
+}
+
+# Puts a stand-in for pahole in front that hands out the saved type info. Types that
+# changed inside a .c file can't be noticed here, so those files are listed.
+reuse_btf() {
+    local from changed real
+    [ -s "${OUT}/.levion_btf.o" ] || die "No saved type info, run a normal build (-d) first"
+    cmp -s "${OUT}/.config" "${OUT}/.levion_btf.config" || die "The config changed since the last normal build, use -d"
+    from="$(cat "${OUT}/.levion_btf.commit")"
+    changed="$(git -C "${KDIR}" diff --name-only "${from}" -- '*.c' '*.h' '*.S')" || die "The last normal build's source is gone, use -d"
+    ! grep '\.h$' <<< "${changed}" || die "These headers changed since the last normal build, use -d"
+    yellow "[*] Reusing type info. Only right if no struct, enum or function signature changed in:"
+    echo "${changed:-(no source changes)}"
+    real="$(command -v pahole)"; mkdir "${TMP}/bin"
+    cat > "${TMP}/bin/pahole" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do
+    case "\$a" in --btf_encode_detached=*) exec llvm-objcopy --dump-section .BTF="\${a#*=}" "${OUT}/.levion_btf.o" /dev/null ;; esac
+done
+exec "${real}" "\$@"
+EOF
+    chmod +x "${TMP}/bin/pahole"; export PATH="${TMP}/bin:${PATH}"
+}
+
+build_image() {
+    if [ "${REUSE_BTF}" -eq 1 ]; then reuse_btf; else BUILT_FROM="$(source_state)"; fi
+    kmake Image dtb.img dtbo.img
+    [ "${REUSE_BTF}" -eq 1 ] || save_btf
+}
+
 sign_zip() {
     local zip="$1"
     openssl pkcs8 -inform DER -nocrypt -in "${KEY_DIR}/releasekey.pk8" -out "${TMP}/key.pem"
@@ -136,6 +177,7 @@ pack_zip() {
         --partition_name dtbo --partition_size 25165824 "${avb[@]}"
 
     zip="${ZIP_DIR}/Levion-6.12-$(date +%Y%m%d-%H%M)"
+    [ "${REUSE_BTF}" -eq 0 ] || zip+="-localtest"
     (cd "${stage}" && zip -qr9 "${zip}.zip" .)
     if [ -f "${KEY_DIR}/releasekey.pk8" ] && [ -f "${KEY_DIR}/releasekey.x509.pem" ]; then
         sign_zip "${zip}.zip"; mv "${zip}.zip" "${zip}-signed.zip"; zip="${zip}-signed.zip"
@@ -160,7 +202,7 @@ case "${MODE}" in
     obj)   kmake "${OBJ_TARGET}" ;;
     dtbo)  kmake dtb.img dtbo.img ;;
     zip)   pack_zip ;;
-    image) kmake Image dtb.img dtbo.img ;;
-    all)   kmake Image dtb.img dtbo.img; pack_zip ;;
+    image) build_image ;;
+    all)   build_image; pack_zip ;;
 esac
 green "[✓] Done in $((SECONDS / 60))m $((SECONDS % 60))s, log: ${LOG}"
